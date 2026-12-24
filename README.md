@@ -12,16 +12,17 @@
 - 共享岩钉标记和垂绳预览；普通岩钉可尝试连接队友的安全绳。
 - 基于 UDP 的房间口令认证，支持本机、局域网、域名及 UDP 端口转发。
 
-## 安装和卸载
+## 安装（玩家只需这一节）
 
-1. 双方安装同一版本的 Windows 版 Cairn，建议备份存档。
-2. 从 [BepInEx 官方项目](https://github.com/BepInEx/BepInEx) 安装适用于 Windows x64 Unity IL2CPP 的 BepInEx 6，解压到含有 Cairn.exe 的游戏目录，再启动一次游戏生成互操作程序集。
-3. 在本项目的 GitHub **Releases（发行版）** 下载对应版本的压缩包。
-4. 退出游戏，把压缩包里的 CairnTogether.dll 放进游戏目录下的 BepInEx/plugins/。
-5. 双方启动游戏，读取各自存档后，按 ESC → 联机。
+**[下载 Windows 根目录安装包](https://github.com/YeYuWhite/CairnTogether/releases/download/v0.6.5/CairnTogether-0.6.5-root-install.zip)**
 
-卸载：先断开联机、正常退出游戏，移除 BepInEx/plugins/CairnTogether.dll 即可；其他模组和存档不需要删除。更新时先备份旧 DLL。
+1. 双方退出游戏，将 ZIP **直接解压到 Cairn.exe 所在的游戏根目录**，不是解压到额外的新文件夹。
+2. 如果已经安装 BepInEx，直接启动游戏。首次安装请双击 Install-CairnTogether.cmd，等待自动下载并安装官方 BepInEx 加载器。
+3. 进入各自存档，按 ESC → 联机；双方使用同一版本。
 
+无需手动复制 DLL、无须安装 .NET SDK。首次自动安装需要访问 [BepInEx 官方构建站](https://builds.bepinex.dev/projects/bepinex_be)，约 40 MB；不会覆盖已有加载器或其他插件。游戏根目录可放入官方 Windows x64 Unity IL2CPP 6.0.0-be.794+54792c7 ZIP 后运行安装助手，跳过联网下载。
+
+卸载：断开联机、退出游戏，删除 BepInEx/plugins/CairnTogether.dll，即可停用本模组。其他插件、加载器及存档原样保留。建议备份存档。
 ## 联机教程
 
 ### 房主

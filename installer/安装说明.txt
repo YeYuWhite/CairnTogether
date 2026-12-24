@@ -1,0 +1,11 @@
+﻿Cairn Together 0.6.5 预览版（Windows x64）
+
+1. 退出游戏。将整个压缩包直接解压到 Cairn.exe 所在的游戏根目录。
+2. 已装 BepInEx：直接启动游戏。首次安装：双击 Install-CairnTogether.cmd，等待官方加载器安装完成。
+3. 进游戏读取存档，按 ESC → 联机。双方使用同一模组版本。
+
+不需要手动寻找 plugins 文件夹，也不需要安装 .NET SDK。
+首次安装会从 BepInEx 官方构建站下载已验证的 Windows x64 IL2CPP 版本，约 40 MB。
+已有加载器不会被覆盖。如果自动下载失败，可从 https://builds.bepinex.dev/projects/bepinex_be 下载 6.0.0-be.794+54792c7 的 Unity IL2CPP Windows x64 ZIP，放到游戏根目录后再次运行安装助手。
+更新版本仅覆盖本模组 DLL，不碰存档。建议安装前备份存档。
+项目：https://github.com/YeYuWhite/CairnTogether
