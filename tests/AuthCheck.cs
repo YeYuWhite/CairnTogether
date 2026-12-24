@@ -1,0 +1,11 @@
+using System;
+var a=AuthWire.Key("1234567890AB");var wrong=AuthWire.Key("ABCDEFGHIJKL");
+var c=new byte[20+AuthWire.Tag];c[0]=67;c[1]=84;c[2]=8;c[3]=10;
+if(!AuthWire.Sign(c,20,a)||!AuthWire.Verify(c,20,a)||AuthWire.Verify(c,20,wrong))throw new Exception("control");
+c[4]^=1;if(AuthWire.Verify(c,20,a))throw new Exception("tamper");
+var p=new byte[WorldWire.Size+AuthWire.Tag];
+WorldWire.Write(p,46800,3,WorldWire.SceneId("Mountain"),false);AuthWire.Sign(p,WorldWire.Size,a);
+if(!AuthWire.Verify(p,WorldWire.Size,a)||!WorldWire.Read(p,out _,out _,out _,out _))throw new Exception("pose world");
+p[WorldWire.Offset+6]^=1;if(AuthWire.Verify(p,WorldWire.Size,a))throw new Exception("payload tamper");
+if(AuthWire.ValidSecret("short")||!AuthWire.ValidSecret(AuthWire.Generate()))throw new Exception("room code");
+Console.WriteLine("PASS authenticated control / pose / tamper / wrong code / random room code");

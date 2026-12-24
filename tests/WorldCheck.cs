@@ -1,0 +1,10 @@
+using System;
+var b=new byte[WorldWire.Size];uint scene=WorldWire.SceneId("Mountain");
+if(!WorldWire.Write(b,46800,3,scene,false))throw new Exception("write");
+if(!WorldWire.Read(b,out var t,out var w,out var s,out var busy)||t!=46800||w!=3||s!=scene||busy)throw new Exception("roundtrip");
+if(WorldWire.Read(new byte[934],out _,out _,out _,out _))throw new Exception("old packet");
+if(WorldWire.Write(b,float.NaN,3,scene,false)||WorldWire.Read(b,out _,out _,out _,out _))throw new Exception("NaN");
+if(!WorldWire.Write(b,47800,4,scene,true)||!WorldWire.Read(b,out _,out _,out _,out busy)||!busy)throw new Exception("busy");
+if(WorldWire.ShouldSync(46000,46800,3,true,false,true)||WorldWire.ShouldSync(46000,46800,.1f,true,true,true)||WorldWire.ShouldSync(46810,46800,.1f,true,false,false)||!WorldWire.ShouldSync(46000,46800,.1f,true,false,false)||!WorldWire.ShouldSync(46810,46800,.1f,true,false,true))throw new Exception("sync policy");
+if(WorldWire.SceneId("Mountain")==WorldWire.SceneId("Cave"))throw new Exception("scene guard");
+Console.WriteLine("PASS world packet roundtrip / invalid / busy / manual / stale / drift policy");

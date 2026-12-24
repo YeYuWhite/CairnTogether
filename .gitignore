@@ -1,0 +1,19 @@
+# 本地输出和工具
+dist/
+bin/
+obj/
+sdk/
+*.dll
+*.pdb
+*.exe
+*.zip
+*.log
+*.cfg
+*.CPK
+*.cpk
+*.bak
+*.user
+.vs/
+BepInEx/
+backup*/
+Saved Games/
