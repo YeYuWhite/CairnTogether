@@ -6,7 +6,7 @@ using BepInEx;
 using BepInEx.Unity.IL2CPP;
 using UnityEngine;
 using U=UnityEngine.Object;
-[BepInPlugin("local.cairn.together","Cairn Together","0.6.4")]
+[BepInPlugin("local.cairn.together","Cairn Together","0.6.5")]
 public class Plugin:BasePlugin {
  public override void Load(){
  Lab.Init();Events.Install();Panel.Port=Config.Bind("LAN","PeerPort",27888,"Remote UDP port").Value; Panel.Ip=Config.Bind("LAN","PeerIP","127.0.0.1","Host LAN IPv4 on both devices; loopback for local test").Value;

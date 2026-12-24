@@ -19,5 +19,5 @@ foreach($name in $cases.Keys){
 }
 $menu=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'src/NativeMenu.cs'))
 $identity=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'src/Identity.cs'))
-if(($menu+$identity) -match '地址|房主 · A|客机 · B|asHost\?"A":"B"'){throw '菜单旧文本仍然存在。'}
+if(($menu+$identity) -match '地址|另填|房主 · A|客机 · B|asHost\?"A":"B"'){throw '菜单旧文本仍然存在。'}
 Write-Host '全部测试通过；菜单旧标识检查通过。'

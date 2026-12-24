@@ -125,7 +125,7 @@ public partial class Panel {
    NativeText(group,"PortLabel",asHost?"本机端口":"远程端口",26,new Vector2(.05f,.38f),new Vector2(.29f,.64f));
    portInput=NativeInput(group,"PortInput",Port.ToString(),.40f);Divider(group,.33f);
    NativeText(group,"SecretLabel","房间口令",26,new Vector2(.05f,.05f),new Vector2(.29f,.31f));secretInput=NativeInput(group,"SecretInput",RoomSecret,.07f,!asHost);
-   NativeText(root,"Hint",asHost?"口令仅分享给队友。":"域名或 IPv4，端口另填。",24,new Vector2(.04f,.19f),new Vector2(.95f,.28f),false,Secondary);
+   if(asHost)NativeText(root,"Hint","口令仅分享给队友。",24,new Vector2(.04f,.19f),new Vector2(.95f,.28f),false,Secondary);
    primary=NativeButton(root,asHost?"HostStart":"GuestStart",asHost?"启动房间":"连接房主",new Vector2(.40f,.005f),new Vector2(.965f,.09f),()=>NativeConnect(asHost),RoleColor(asHost),true);
   }else if(f==RoomPhase.HostWaiting||f==RoomPhase.HostOnline||f==RoomPhase.GuestOnline){
    var group=Card(root,"Summary",.31f,.71f);
