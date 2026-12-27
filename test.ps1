@@ -7,7 +7,7 @@ $csc=Join-Path $Matches[2] "$($Matches[1])/Roslyn/bincore/csc.dll"
 $pack=Get-ChildItem -LiteralPath (Join-Path $root 'packs/Microsoft.NETCore.App.Ref') -Directory | Where-Object Name -Like '8.*' | Sort-Object Name | Select-Object -Last 1
 $refs=Get-ChildItem -LiteralPath (Join-Path $pack.FullName 'ref/net8.0') -Filter *.dll | ForEach-Object {'/r:'+$_.FullName}
 $dist=Join-Path $PSScriptRoot 'dist/tests';New-Item -ItemType Directory -Path $dist -Force | Out-Null
-$cases=@{AuthCheck=@('AuthWire','WorldWire');WorldCheck=@('WorldWire');MotionCheck=@('Motion');RoomFlowCheck=@('RoomFlow')}
+$cases=@{ChatCheck=@('ChatLog','ChatChannel','AuthWire','WorldWire');AuthCheck=@('AuthWire','WorldWire');WorldCheck=@('WorldWire');MotionCheck=@('Motion');RoomFlowCheck=@('RoomFlow');RopeCheck=@('RopeControls');RopeVisualCheck=@('RopeVisualWire','AuthWire','WorldWire')}
 foreach($name in $cases.Keys){
  $out=Join-Path $dist "$name.dll"
  $src=@($cases[$name] | ForEach-Object {Join-Path $PSScriptRoot "src/$_.cs"})
@@ -19,5 +19,5 @@ foreach($name in $cases.Keys){
 }
 $menu=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'src/NativeMenu.cs'))
 $identity=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'src/Identity.cs'))
-if(($menu+$identity) -match '地址|另填|房主 · A|客机 · B|asHost\?"A":"B"'){throw '菜单旧文本仍然存在。'}
+if(($menu+$identity) -match '地址|另填|房主|客机|主机|asHost\?"A":"B"'){throw '菜单旧文本仍然存在。'}
 Write-Host '全部测试通过；菜单旧标识检查通过。'

@@ -19,7 +19,7 @@ public partial class Panel {
   if(!WorldWire.Read(data,out var time,out var weather,out var scene,out var busy)){gotWorld=false;return;}
   remoteTime=time;remoteWeather=weather;remoteScene=scene;remoteBusy=busy;worldAt=t;gotWorld=true;
  }
- void RequestWorld(){if(host){worldNote="房主时间权威";return;}if(!connected){worldNote="尚未连接";return;}worldError=false;forceWorld=true;worldNote="等待房主状态";}
+ void RequestWorld(){if(host){worldNote="使用本地时间";return;}if(!connected){worldNote="尚未连接";return;}worldError=false;forceWorld=true;worldNote="等待同步";}
  void ClearWorld(){gotWorld=forceWorld=worldError=false;worldAt=applyAt=worldReadySince=0;remoteScene=0;remoteWeather=-1;worldNote="";
   if(weatherApplied){try{var wm=WeatherManager.Instance;if(wm&&wm.forcedInifiniteStateDefOrigin==WeatherManager.ForcedInifiniteStateOrigin.NetPlay)
    wm.ForceInfiniteWeatherState(null,WeatherManager.ForcedInifiniteStateOrigin.NetPlay,0);}catch(Exception e){Events.Log("CT weather release "+e.Message);}weatherApplied=false;}
@@ -37,7 +37,7 @@ public partial class Panel {
     float after=tm.GameTime;
     Events.Log("CT world clock "+before+" -> "+after+" host="+remoteTime);
     if(Math.Abs(after-remoteTime)>5){worldError=true;worldNote="时间接口未通过校准";return;}
-    worldNote="时间已跟随房主";
+    worldNote="时间已同步";
    }
    var wm=WeatherManager.Instance;
    if(wm&&remoteWeather>0&&Enum.IsDefined(typeof(WeatherZoneData.WeatherType),remoteWeather)&&(int)WeatherManager.WeatherType!=remoteWeather&&(wm.forcedInifiniteStateDef==null||wm.forcedInifiniteStateDefOrigin==WeatherManager.ForcedInifiniteStateOrigin.NetPlay)){
@@ -51,6 +51,6 @@ public partial class Panel {
  string WorldLabel(){
   var tm=Clock();if(!tm)return "等待世界";
   int minute=(int)(tm.GameTime/60)%1440;
-  return (host?"房主时间 ":"本地时间 ")+$"{minute/60:D2}:{minute%60:D2}"+(!host&&gotWorld?"  Δ "+Math.Abs(tm.GameTime-remoteTime).ToString("F0")+"s":"");
+  return (host?"房间时间 ":"本地时间 ")+$"{minute/60:D2}:{minute%60:D2}"+(!host&&gotWorld?"  Δ "+Math.Abs(tm.GameTime-remoteTime).ToString("F0")+"s":"");
  }
 }

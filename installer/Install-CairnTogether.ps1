@@ -9,7 +9,7 @@ try {
  }
  $plugin=Join-Path $game 'BepInEx/plugins/CairnTogether.dll'
  if(!(Test-Path -LiteralPath $plugin -PathType Leaf)){throw '找不到联机模组 DLL，请确认完整解压了压缩包。'}
- $expected='554A90999E6790203F92FAC2B699B37A1BD61E914C8AE65F9BA945DDE59B9240'
+ $expected='C2CC9478C376F599CDC3D3A53B0A747B2786E836CDDAE4A9189B9885B4D3BA5C'
  if((Get-FileHash -LiteralPath $plugin -Algorithm SHA256).Hash -ne $expected){throw '联机模组 DLL 校验不通过，请重新下载并解压此版本的完整压缩包。'}
  $required=@('winhttp.dll','doorstop_config.ini','BepInEx/core/BepInEx.Unity.IL2CPP.dll','dotnet/coreclr.dll')
  $present=@($required | Where-Object {Test-Path -LiteralPath (Join-Path $game $_) -PathType Leaf})

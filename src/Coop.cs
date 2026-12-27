@@ -13,13 +13,13 @@ static class Events {
 }
 public partial class Panel {
  ClimbingV2PawnController pawn;bool movie,theirMovie,theirCamp,camp;
- int action;string note="";float poll;TheGameBakers.Cairn.BivouacManager biv;
+ int action;string note="";float noteUntil,poll;uint peerCoopScene;TheGameBakers.Cairn.BivouacManager biv;
  public bool InRoom()=>udp!=null;
  sealed class Pin {public Vector3 pos;public Quaternion rot;public int id,hp,quality;public int drop=12;public byte uid;public bool lowered;public Piton src;public GameObject obj,anchor;}
  List<Pin> mine=new(),other=new();byte pinSerial; byte NextPinId(){while(true){pinSerial=unchecked((byte)(pinSerial+1));if(pinSerial==0)continue;bool used=false;foreach(var p in mine)if(p.uid==pinSerial){used=true;break;}if(!used)return pinSerial;}}HashSet<int> borrowed=new();
- void ClearCoop(){if(ropeMat)U.Destroy(ropeMat);ropeMat=null;if(pinMaterial)U.Destroy(pinMaterial);pinMaterial=null;
+ void ClearCoop(){ClearNativeRopes();if(ropeMat)U.Destroy(ropeMat);ropeMat=null;if(pinMaterial)U.Destroy(pinMaterial);pinMaterial=null;
  foreach(var p in mine)if(p.obj)U.Destroy(p.obj);foreach(var p in other){if(p.obj)U.Destroy(p.obj);if(p.anchor)U.Destroy(p.anchor);}
- mine.Clear();other.Clear();tracked.Clear();pinSerial=0;theirMovie=theirCamp=false;note="";}
+ mine.Clear();other.Clear();tracked.Clear();pinSerial=0;theirMovie=theirCamp=false;peerCoopScene=0;note="";noteUntil=0;}
  List<Piton> tracked=new();
  [Hide]public void Observe(Piton p){if(!connected||!p||tracked.Exists(x=>x==p))return;tracked.Add(p);Events.Log("CT observed "+p.name+" id="+p.ItemId.Value+" prefab="+p.IsPartOfPrefab+" snap="+p.Snapped+" fall="+p.IsFalling);}
  void ScanGear(){if(!pawn||!pawn.harness||!pawn.harness.Lifeline)return;
@@ -32,7 +32,7 @@ public partial class Panel {
    mine.Add(new Pin{uid=NextPinId(),src=p,pos=tr.position,rot=tr.rotation,id=p.ItemId.Value,hp=p.pitonHp,quality=(int)p.executionQuality});Events.Log("CT pin "+p.ItemId+" "+tr.position);}
   for(int i=mine.Count-1;i>=0;i--)if(!mine[i].src||!live.Contains(mine[i].src.GetInstanceID())){if(mine[i].obj)U.Destroy(mine[i].obj);mine.RemoveAt(i);}
  }
- const int DefaultDrop=12,MaxDrop=30;
+ const int DefaultDrop=RopePolicy.DefaultDrop,MaxDrop=RopePolicy.MaxDrop;
  Material ropeMat;
  [Hide]Vector3 Reach(Pin p){var v=p.pos; if(p.lowered)v.y=Math.Clamp(actor.position.y+1f,v.y-p.drop,v.y);return v;}
  [Hide]void DrawRope(Pin p){
@@ -43,47 +43,75 @@ public partial class Panel {
   line.startColor=line.endColor=RoleColor(mine.Contains(p)?host:!host);line.numCapVertices=3;
   line.SetPosition(0,p.pos);line.SetPosition(1,p.pos+Vector3.down*p.drop);Events.Log("CT lowered "+p.pos);
  }
- void Deploy(){if(!actor||!linked||movie||theirMovie||camp||theirCamp)return;
-  Pin best=null;float dist=3;foreach(var x in mine){float d=Vector3.Distance(x.pos,actor.position);if(x.id==3&&d<dist){best=x;dist=d;}}
-  if(best==null){note="Need your standard piton within 3m";return;}
-  int limit=DefaultDrop;
-  if(pawn&&pawn.harness){float available=pawn.harness.GetMaximumSecuringRopeDistance();if(float.IsFinite(available)&&available>=2)limit=Math.Clamp((int)Math.Floor(available),2,MaxDrop);}
-  int need=Math.Clamp((int)Math.Ceiling(best.pos.y-remote.y+1.5f),2,MaxDrop);
-  best.drop=Math.Min(limit,Math.Max(DefaultDrop,need));best.lowered=true;DrawRope(best);
-  note="已放绳 "+best.drop+" 米"+(need>limit?"（队友低于绳尾）":"");Events.Log("CT drop length="+best.drop+" nativeLimit="+limit+" targetDrop="+need);
+ bool SameCoopScene()=>peerCoopScene==0||peerCoopScene==SceneKey();
+ bool CanCoop()=>actor&&pawn&&ready&&connected&&linked&&!pauseMenu&&!movie&&!theirMovie&&!camp&&!theirCamp&&Time.realtimeSinceStartup-last<2&&SameCoopScene();
+ float RopeLimit()=>pawn&&pawn.harness?pawn.harness.GetMaximumSecuringRopeDistance():0;
+ void RopeNote(string value){note=value;noteUntil=Time.realtimeSinceStartup+4;}
+ [Hide]void Lower(Pin pin,int length,bool manual){
+  if(length<2)return;
+  if(!pin.lowered||length>pin.drop){pin.drop=length;pin.lowered=true;DrawRope(pin);Events.Log("CT drop length="+pin.drop+" manual="+manual);}
+  if(manual)RopeNote("已放绳 "+pin.drop+" 米");
  }
- void Clip(){if(!pawn||!actor||!linked||movie||theirMovie||camp||theirCamp)return;
-  foreach(var attached in other)if(HasRope(attached)&&attached.lowered&&attached.pos.y>actor.position.y){Ascend();return;}
-  Pin best=null;float dist=1.65f;var chest=actor.position+Vector3.up;
+ void AutoDeploy(){
+  if(!CanCoop())return;
+  float limit=RopeLimit();
+  foreach(var pin in mine){
+   if(pin.id!=3||!pin.src||pin.src.IsFalling||pin.src.Snapped)continue;
+   var delta=pin.pos-remote;
+   if(!RopePolicy.AutoCandidate(delta.y,delta.x*delta.x+delta.z*delta.z))continue;
+   Lower(pin,RopePolicy.Length(delta.y,limit),false);
+  }
+ }
+ [Hide]Pin FindOwnPin(){
+  if(!actor)return null;Pin best=null;float dist=3;
+  foreach(var x in mine){float d=Vector3.Distance(x.pos,actor.position);if(x.id==3&&x.src&&!x.src.IsFalling&&!x.src.Snapped&&d<dist){best=x;dist=d;}}
+  return best;
+ }
+ void Deploy(){
+  if(!CanCoop())return;
+  Pin best=FindOwnPin();
+  if(best==null){RopeNote("靠近自己的普通岩钉");return;}
+  int length=RopePolicy.Length(best.pos.y-remote.y,RopeLimit());
+  if(length==0){RopeNote("当前安全绳不可用");return;}
+  Lower(best,length,true);
+ }
+ [Hide]Pin FindClipTarget(){
+  if(!actor)return null;Pin best=null;float dist=1.65f;var chest=actor.position+Vector3.up;
   foreach(var x in other){if(x.id!=3)continue;var d=Vector3.Distance(Reach(x),chest);
    if(d<dist&&(!x.lowered||chest.y>=x.pos.y-x.drop-.5f)){best=x;dist=d;}}
-  if(best==null){note="Move closer to the hanging rope";return;}
-  if(!pawn.harness||!pawn.harness.Lifeline||pawn.harness.Lifeline.securingRope==null){note="Start climbing before clipping";return;}
+  return best;
+ }
+ bool CanClipNearby()=>other.Exists(x=>HasRope(x)&&x.lowered&&x.pos.y>actor.position.y)||FindClipTarget()!=null;
+ void Clip(){if(!CanCoop())return;
+  foreach(var attached in other)if(HasRope(attached)&&attached.lowered&&attached.pos.y>actor.position.y){Ascend();return;}
+  var best=FindClipTarget();
+  if(best==null){RopeNote("请靠近队友的绳索");return;}
+  if(!pawn.harness||!pawn.harness.Lifeline||pawn.harness.Lifeline.securingRope==null){RopeNote("请先进入攀爬状态");return;}
   var line=pawn.harness.Lifeline;
   if(HasRope(best)){Ascend();return;}
   if(best.src){TryAttach(best);return;}
   if(mine.Exists(y=>(y.pos-best.pos).sqrMagnitude<.04f))return;
   var q=line.AddPiton(best.pos,best.rot,(PitonExecutionQuality)best.quality,best.hp,new InventoryItemStringId(best.id),pawn);
-  if(!q||!q.Piton){note="Anchor unavailable";return;}
+  if(!q||!q.Piton){RopeNote("岩钉暂不可用");return;}
   best.src=q.Piton;borrowed.Add(best.src.GetInstanceID());best.src.canBePickedUp=false;
-  Events.Log("CT clip vertical="+(best.pos.y-chest.y)+" reach="+dist);TryAttach(best);
+  Events.Log("CT clip vertical="+(best.pos.y-actor.position.y-1f)+" reach="+Vector3.Distance(Reach(best),actor.position+Vector3.up));TryAttach(best);
  }
- void Ascend(){bool ok=pawn.CanAscendRope()&&pawn.InputRequestAscendRope();note=ok?"Ascending":"Hold Shift to hang; use native ascent controls";Events.Log("CT ascend="+ok);}
- void Rest(){if(!pawn||!linked||movie||theirMovie||camp||theirCamp||!other.Exists(HasRope))return;
-  bool ok=(pawn.CanWallHangIdle()||pawn.CanVoidHangIdle())&&pawn.InputRequestHangIdle();note=ok?"Hanging":"Hold Shift to hang";Events.Log("CT hang="+ok);} [Hide]void TryAttach(Pin x){var line=pawn.harness.Lifeline;
+ void Ascend(){bool ok=pawn.CanAscendRope()&&pawn.InputRequestAscendRope();RopeNote(ok?"开始上升":"请先使用原版悬挂操作，再尝试上升");Events.Log("CT ascend="+ok);}
+ void Rest(){if(!CanCoop()||!other.Exists(HasRope))return;
+  bool ok=(pawn.CanWallHangIdle()||pawn.CanVoidHangIdle())&&pawn.InputRequestHangIdle();RopeNote(ok?"悬挂中":"请使用原版悬挂操作");Events.Log("CT hang="+ok);} [Hide]void TryAttach(Pin x){var line=pawn.harness.Lifeline;
   if(!line.AttachedPitonsContains(x.src)&&!x.src.RopeAttached&&x.src.Quickdraw&&!x.src.Quickdraw.RopeAttached)line.AttachToPiton(x.src,pawn,true);
-  note=HasRope(x)?"Rope linked":"Anchor only - no rope";Events.Log("CT rope test "+note+" attached="+line.AttachedPitonsContains(x.src)+" quickdraw="+(x.src.Quickdraw&&x.src.Quickdraw.RopeAttached));}
+  RopeNote(HasRope(x)?"已连接安全绳":"岩钉已创建，安全绳尚未连接");Events.Log("CT rope test "+note+" attached="+line.AttachedPitonsContains(x.src)+" quickdraw="+(x.src.Quickdraw&&x.src.Quickdraw.RopeAttached));}
  [Hide]bool HasRope(Pin x)=>x.src&&(x.src.RopeAttached||(x.src.Quickdraw&&x.src.Quickdraw.RopeAttached));
- [Hide]void WriteCoop(byte[] b){b[700]=(byte)((movie?1:0)|(camp?2:0));b.AsSpan(701,8).Clear();
+ [Hide]void WriteCoop(byte[] b){b[700]=(byte)((movie?1:0)|(camp?2:0));b.AsSpan(701,8).Clear();if(actor)BitConverter.TryWriteBytes(b.AsSpan(701,4),SceneKey());
   b[709]=(byte)mine.Count;int j=710;foreach(var p in mine){var v=p.pos;var r=p.rot;
    Buffer.BlockCopy(new float[]{v.x,v.y,v.z,r.x,r.y,r.z,r.w},0,b,j,28);BitConverter.TryWriteBytes(b.AsSpan(j+28),p.id);b[j+32]=(byte)Math.Clamp(p.hp,0,100);b[j+33]=(byte)p.quality;b[j+34]=(byte)(p.lowered?Math.Clamp(p.drop,2,MaxDrop):0);b[j+35]=p.uid;j+=36;}}
- [Hide]void ReadCoop(byte[] b){theirMovie=(b[700]&1)!=0;theirCamp=(b[700]&2)!=0;
+ [Hide]void ReadCoop(byte[] b){theirMovie=(b[700]&1)!=0;theirCamp=(b[700]&2)!=0;peerCoopScene=BitConverter.ToUInt32(b,701);
   if(b[709]>6)return;int n=0;
   for(int i=0;i<b[709];i++){int j=710+i*36;float F(int k)=>BitConverter.ToSingle(b,j+k*4);var v=new Vector3(F(0),F(1),F(2));var r=new Quaternion(F(3),F(4),F(5),F(6));
    if(!(v.sqrMagnitude<1e10f)||!(Math.Abs(Quaternion.Dot(r,r)-1)<.01f)||b[j+33]>2||b[j+34]>MaxDrop)continue;
    byte uid=b[j+35];if(uid==0)continue;var p=other.Find(x=>x.uid==uid);if(p==null){p=new Pin{uid=uid,pos=v,rot=r,id=BitConverter.ToInt32(b,j+28),hp=b[j+32],quality=b[j+33]};other.Add(p);Events.Log("CT received pin "+v);}
    int index=other.IndexOf(p);if(index<n)continue;other[index]=other[n];other[n++]=p;p.pos=v;p.rot=r;p.hp=b[j+32];p.quality=b[j+33];p.lowered=b[j+34]>=2;p.drop=p.lowered?b[j+34]:DefaultDrop;
-   if(actor&&!movie&&!theirMovie&&!camp&&!theirCamp&&(v-actor.position).sqrMagnitude<2500){DrawAnchor(p);DrawRope(p);}
+   if(actor&&!movie&&!theirMovie&&!camp&&!theirCamp&&SameCoopScene()&&(v-actor.position).sqrMagnitude<2500){DrawAnchor(p);DrawRope(p);}
   }while(other.Count>n){var p=other[other.Count-1];if(p.obj)U.Destroy(p.obj);if(p.anchor)U.Destroy(p.anchor);other.RemoveAt(other.Count-1);}
  }
  void CoopTick(float t){
@@ -92,9 +120,9 @@ public partial class Panel {
 #endif
 if(t>poll){poll=t+.25f;var cg=Cutscene.CurrentCutsceneIsPlayingOutsideBivouac;if(cg!=movie)Events.Log("CT CG "+cg);movie=cg;
   if(!biv)biv=U.FindObjectOfType<TheGameBakers.Cairn.BivouacManager>();camp=biv&&biv.IsInBivouac;
-  if(connected&&actor&&!movie&&!camp)ScanGear();
-  foreach(var list in new[]{mine,other})foreach(var x in list)if(x.obj)x.obj.SetActive(actor&&linked&&!movie&&!theirMovie&&!camp&&!theirCamp&&x.lowered&&(!other.Contains(x)||!HasRope(x)));}
-   foreach(var x in other)if(x.anchor)x.anchor.SetActive(actor&&linked&&!movie&&!theirMovie&&!camp&&!theirCamp&&!x.src);var a=action;action=0;switch(a){case 1:StartLink(true);break;case 2:StartLink(false);break;case 3:StopLink();break;case 4:Deploy();break;case 5:Clip();break;case 6:RequestWorld();break;case 7:RequestWorld();break;case 8:Rest();break;}
+  if(connected&&actor&&!movie&&!camp){ScanGear();AutoDeploy();}
+  foreach(var list in new[]{mine,other})foreach(var x in list)if(x.obj)x.obj.SetActive(actor&&linked&&!movie&&!theirMovie&&!camp&&!theirCamp&&x.lowered&&(!other.Contains(x)||(SameCoopScene()&&!HasRope(x))));}
+   foreach(var x in other)if(x.anchor)x.anchor.SetActive(actor&&linked&&!movie&&!theirMovie&&!camp&&!theirCamp&&SameCoopScene()&&!x.src);PollGamepad();var a=action;action=0;switch(a){case 1:StartLink(true);break;case 2:StartLink(false);break;case 3:StopLink();break;case 4:Deploy();break;case 5:Clip();break;case 6:RequestWorld();break;case 7:RequestWorld();break;case 8:Rest();break;}
  }
  [Hide]void DrawAnchor(Pin p){
   if(p.anchor){p.anchor.transform.SetPositionAndRotation(p.pos,p.rot);return;}if(p.src||p.id!=3)return;
@@ -124,11 +152,17 @@ if(t>poll){poll=t+.25f;var cg=Cutscene.CurrentCutsceneIsPlayingOutsideBivouac;if
  Material pinMaterial;
 
  void RoomUI(){
-  if(!actor||!linked||movie||theirMovie||camp||pauseMenu||!Camera.main)return;
+  if(!actor||!linked||movie||theirMovie||camp||theirCamp||pauseMenu||!SameCoopScene()||!Camera.main)return;
   var skin=GUI.skin;var oldFont=skin.font;var tint=GUI.color;
   try{
    if(!cnFont)cnFont=Font.CreateDynamicFontFromOSFont("Microsoft YaHei",16);if(cnFont)skin.font=cnFont;GUI.color=RoleColor(!host);
-   foreach(var p in other){var pt=Camera.main.WorldToScreenPoint(Reach(p));if(pt.z>.1f&&pt.z<40)GUI.Box(new Rect(pt.x-62,Screen.height-pt.y-15,124,26),HasRope(p)?"已挂绳":p.lowered?("F3 挂绳 "+Vector3.Distance(Reach(p),actor.position+Vector3.up).ToString("F1")+"m"):"队友岩钉");}
+   foreach(var p in other){if(p.id!=3)continue;var pt=Camera.main.WorldToScreenPoint(Reach(p));float d=Vector3.Distance(Reach(p),actor.position+Vector3.up);
+    if(pt.z>.1f&&pt.z<40){bool attached=HasRope(p);string hint=attached?"已挂绳":p.lowered?"队友垂绳":"队友岩钉";
+     if(d<1.65f||attached)hint+="\n"+(attached?"上升":"挂绳")+"：方向键上 / F3"; else if(d<6)hint+="\n靠近后挂绳";
+     GUI.Box(new Rect(pt.x-112,Screen.height-pt.y-25,224,d<6||attached?51:26),hint);
+    }}
+   if(CanCoop()&&mine.Exists(p=>p.id==3&&!p.lowered&&Vector3.Distance(p.pos,actor.position)<3)){GUI.color=RoleColor(host);GUI.Box(new Rect(Screen.width/2f-180,Screen.height-62,360,29),"补放绳：方向键下 / F4");}
+   if(Time.realtimeSinceStartup<noteUntil&&!string.IsNullOrEmpty(note)){GUI.color=Color.white;GUI.Box(new Rect(Screen.width/2f-210,Screen.height-105,420,32),note);}
   }finally{skin.font=oldFont;GUI.color=tint;}
  }
  Font cnFont;

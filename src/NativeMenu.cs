@@ -101,9 +101,9 @@ public partial class Panel {
  }
  void AskLeave(){confirmLeave=true;BuildNativePanel();}
  void DoLeave(){confirmLeave=false;setupMode=0;revealSecret=false;action=3;}
- string ErrorText()=>status switch {"Port in use"=>"端口已被使用，请更换端口。","Address resolution failed"=>"无法解析域名，请检查输入。","Invalid IPv4 address"=>"未找到有效 IPv4。","Connection timeout"=>"连接超时，请核对 IP、端口和口令。","Host closed room"=>"房主已关闭房间。","Room code required"=>"请输入至少 12 个字符的房间口令。",_=>"连接未建立，请检查网络和房间资料。"};
- [Hide]string Head(RoomPhase f)=>f switch {RoomPhase.Home=>"联机",RoomPhase.Create=>"创建房间",RoomPhase.Join=>"加入房间",RoomPhase.HostWaiting=>"房主",RoomPhase.HostOnline=>"房主",RoomPhase.GuestConnecting=>"连接房主",RoomPhase.GuestOnline=>"客机",RoomPhase.Reconnecting=>"正在重连",RoomPhase.Error=>"无法连接",RoomPhase.ConfirmLeave=>host?"关闭房间？":"断开连接？",_=>"联机"};
- [Hide]string Caption(RoomPhase f)=>f switch {RoomPhase.Home=>"一起攀登，各自探索。",RoomPhase.Create=>"本机开房，邀请一位队友。",RoomPhase.Join=>"输入房主的 IP 或域名和口令。",RoomPhase.HostWaiting=>"房间已启动，等待一位队友。",RoomPhase.HostOnline=>"你负责世界时间与天气。",RoomPhase.GuestConnecting=>"正在验证连接与房间口令",RoomPhase.GuestOnline=>"世界状态自动跟随房主。",RoomPhase.Reconnecting=>"连接中断，正在尝试恢复。",RoomPhase.Error=>ErrorText(),RoomPhase.ConfirmLeave=>host?"队友也将离开联机房间。":"你的本地游戏会继续运行。",_=>""};
+ string ErrorText()=>status switch {"Port in use"=>"端口已被使用，请更换端口。","Address resolution failed"=>"无法解析域名，请检查输入。","Invalid IPv4 address"=>"未找到有效 IPv4。","Connection timeout"=>"连接超时，请核对 IP、端口和口令。","Host closed room"=>"房间已关闭。","Room code required"=>"请输入至少 12 个字符的房间口令。",_=>"连接未建立，请检查网络和房间资料。"};
+ [Hide]string Head(RoomPhase f)=>f switch {RoomPhase.Home=>"联机",RoomPhase.Create=>"创建房间",RoomPhase.Join=>"加入房间",RoomPhase.HostWaiting=>"联机房间",RoomPhase.HostOnline=>"联机房间",RoomPhase.GuestConnecting=>"连接房间",RoomPhase.GuestOnline=>"联机房间",RoomPhase.Reconnecting=>"正在重连",RoomPhase.Error=>"无法连接",RoomPhase.ConfirmLeave=>host?"关闭房间？":"断开连接？",_=>"联机"};
+ [Hide]string Caption(RoomPhase f)=>f switch {RoomPhase.Home=>"一起攀登，各自探索。",RoomPhase.Create=>"本机开房，邀请一位队友。",RoomPhase.Join=>"输入房间的 IP 或域名和口令。",RoomPhase.HostWaiting=>"房间已启动，等待一位队友。",RoomPhase.HostOnline=>"你负责世界时间与天气。",RoomPhase.GuestConnecting=>"正在验证连接与房间口令",RoomPhase.GuestOnline=>"世界状态自动同步。",RoomPhase.Reconnecting=>"连接中断，正在尝试恢复。",RoomPhase.Error=>ErrorText(),RoomPhase.ConfirmLeave=>host?"队友也将离开联机房间。":"你的本地游戏会继续运行。",_=>""};
  void BuildNativePanel(){
   if(!pauseMenu||!nativeFont)return;CloseNativePanel();shownPhase=Phase();
   // Right-side content sits directly on the native blurred pause scene, not a second opaque window.
@@ -114,11 +114,11 @@ public partial class Panel {
   nativeStatus=NativeText(root,"Subtitle",Caption(f),27,new Vector2(.04f,.76f),new Vector2(.96f,.86f),false,Secondary);
   Button primary=null;var plain=new Color(.15f,.23f,.23f,.82f);var backMin=new Vector2(.035f,.005f);var backMax=new Vector2(.33f,.09f);
   if(f==RoomPhase.Home){
-   primary=ChoiceCard(root,"HostChoice","创建房间","房主负责联机与世界状态",true,.45f,()=>ChooseMode(1));
-   ChoiceCard(root,"GuestChoice","加入房间","客机跟随房主世界状态",false,.22f,()=>ChooseMode(2));
+   primary=ChoiceCard(root,"HostChoice","创建房间","邀请队友一起攀登",true,.45f,()=>ChooseMode(1));
+   ChoiceCard(root,"GuestChoice","加入房间","使用 IP 和口令加入",false,.22f,()=>ChooseMode(2));
   }else if(f==RoomPhase.Create||f==RoomPhase.Join){
    bool asHost=f==RoomPhase.Create;var group=Card(root,"Fields",.29f,.72f);
-   NativeText(group,"AddressLabel",asHost?"连接方式":"房主 IP",26,new Vector2(.05f,.71f),new Vector2(.29f,.98f));
+   NativeText(group,"AddressLabel",asHost?"连接方式":"房间 IP",26,new Vector2(.05f,.71f),new Vector2(.29f,.98f));
    if(asHost)NativeButton(group,"BindMode",BindLan?"局域网":"本机 / FRP",new Vector2(.30f,.73f),new Vector2(.94f,.95f),()=>{PreserveInputs();BindLan=!BindLan;BuildNativePanel();},plain);
    else ipInput=NativeInput(group,"AddressInput",Ip,.73f);
    Divider(group,.66f);
@@ -126,22 +126,22 @@ public partial class Panel {
    portInput=NativeInput(group,"PortInput",Port.ToString(),.40f);Divider(group,.33f);
    NativeText(group,"SecretLabel","房间口令",26,new Vector2(.05f,.05f),new Vector2(.29f,.31f));secretInput=NativeInput(group,"SecretInput",RoomSecret,.07f,!asHost);
    if(asHost)NativeText(root,"Hint","口令仅分享给队友。",24,new Vector2(.04f,.19f),new Vector2(.95f,.28f),false,Secondary);
-   primary=NativeButton(root,asHost?"HostStart":"GuestStart",asHost?"启动房间":"连接房主",new Vector2(.40f,.005f),new Vector2(.965f,.09f),()=>NativeConnect(asHost),RoleColor(asHost),true);
+   primary=NativeButton(root,asHost?"HostStart":"GuestStart",asHost?"启动房间":"连接房间",new Vector2(.40f,.005f),new Vector2(.965f,.09f),()=>NativeConnect(asHost),RoleColor(asHost),true);
   }else if(f==RoomPhase.HostWaiting||f==RoomPhase.HostOnline||f==RoomPhase.GuestOnline){
    var group=Card(root,"Summary",.31f,.71f);
-   NativeText(group,"Connection",host?"本机端口":"房主 IP",26,new Vector2(.05f,.71f),new Vector2(.34f,.95f),false,Secondary);
+   NativeText(group,"Connection",host?"本机端口":"房间 IP",26,new Vector2(.05f,.71f),new Vector2(.34f,.95f),false,Secondary);
    NativeText(group,"Endpoint",(host?"":Ip+":")+Port,30,new Vector2(.36f,.71f),new Vector2(.96f,.95f));Divider(group,.66f);
    NativeText(group,"People", "队友",26,new Vector2(.05f,.38f),new Vector2(.34f,.63f),false,Secondary);
    nativeBadge=NativeText(group,"PartyCount",connected?"2 / 2 · 已连接":"1 / 2 · 等待队友",30,new Vector2(.36f,.38f),new Vector2(.96f,.63f),false,connected?new Color(.66f,.94f,.75f):RoleColor(host));
    Divider(group,.33f);NativeText(group,"TimeLabel","世界时间",26,new Vector2(.05f,.05f),new Vector2(.34f,.30f),false,Secondary);
    nativeDetails=NativeText(group,"World",WorldLabel(),26,new Vector2(.36f,.05f),new Vector2(.96f,.30f));
    if(host){NativeButton(root,"Reveal",revealSecret?RoomSecret:"查看房间口令",new Vector2(.035f,.19f),new Vector2(.965f,.28f),()=>{revealSecret=!revealSecret;BuildNativePanel();},plain);}
-   else{NativeButton(root,"Sync","同步房主世界",new Vector2(.035f,.19f),new Vector2(.965f,.28f),()=>RequestWorld(),plain);}
+   else{NativeButton(root,"Sync","同步世界状态",new Vector2(.035f,.19f),new Vector2(.965f,.28f),()=>RequestWorld(),plain);}
    primary=NativeButton(root,"Leave",host?"关闭房间":"断开连接",new Vector2(.40f,.005f),new Vector2(.965f,.09f),AskLeave,new Color(.48f,.27f,.25f,.9f));
   }else if(f==RoomPhase.GuestConnecting||f==RoomPhase.Reconnecting){
    var group=Card(root,"Progress",.38f,.70f);
    nativeBadge=NativeText(group,"ProgressState",f==RoomPhase.Reconnecting?"正在等待连接恢复":"连接中…",34,new Vector2(.06f,.52f),new Vector2(.95f,.91f),false,RoleColor(host));
-   NativeText(group,"Endpoint",(host?"本机端口 ":"房主 IP ")+(host?"":Ip+":")+Port,26,new Vector2(.06f,.12f),new Vector2(.95f,.49f),false,Secondary);
+   NativeText(group,"Endpoint",(host?"本机端口 ":"房间 IP ")+(host?"":Ip+":")+Port,26,new Vector2(.06f,.12f),new Vector2(.95f,.49f),false,Secondary);
    primary=NativeButton(root,"CancelConnect",host?"关闭房间":"取消连接",new Vector2(.40f,.005f),new Vector2(.965f,.09f),DoLeave,plain);
   }else if(f==RoomPhase.Error){
    var group=Card(root,"Error",.37f,.70f);NativeText(group,"Hint","检查 IP、端口和口令。",30,new Vector2(.05f,.2f),new Vector2(.95f,.85f));

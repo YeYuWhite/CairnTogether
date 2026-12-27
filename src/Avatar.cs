@@ -41,7 +41,7 @@ public partial class Panel {
  Avatar model;bool overlay=true;float rebuild;Vector3 side;int frameNo,seen;bool fresh;
  void ClearVisual(){motion.Reset();model?.Remove();model=null;linked=false;fresh=false;rebuild=0;}
  bool Self()=>false;
- void LateUpdate(){try{Transmit();
+ void LateUpdate(){try{RenderNativeRopes();}catch(Exception e){if(Time.realtimeSinceStartup-ropeLastWarn>10){ropeLastWarn=Time.realtimeSinceStartup;Events.Log("CT remote rope render: "+e.Message);}}try{Transmit();
   if(movie||theirMovie||camp||theirCamp||!actor||!ready||!linked||!motion.HasData||status!="Linked pose"||(Self()&&overlay)){
    if(model!=null&&model.root)model.root.SetActive(false);return;}
   if(model==null||!model.root){if(Time.realtimeSinceStartup<rebuild)return;model=new Avatar();model.Build(actor,rig);}

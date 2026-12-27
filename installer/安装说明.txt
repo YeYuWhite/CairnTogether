@@ -1,4 +1,4 @@
-﻿Cairn Together 0.6.5 预览版（Windows x64）
+﻿Cairn Together 0.6.7.2 预览版（Windows x64）
 
 1. 退出游戏。将整个压缩包直接解压到 Cairn.exe 所在的游戏根目录。
 2. 已装 BepInEx：直接启动游戏。首次安装：双击 Install-CairnTogether.cmd，等待官方加载器安装完成。
@@ -9,3 +9,5 @@
 已有加载器不会被覆盖。如果自动下载失败，可从 https://builds.bepinex.dev/projects/bepinex_be 下载 6.0.0-be.794+54792c7 的 Unity IL2CPP Windows x64 ZIP，放到游戏根目录后再次运行安装助手。
 更新版本仅覆盖本模组 DLL，不碰存档。建议安装前备份存档。
 项目：https://github.com/YeYuWhite/CairnTogether
+手柄操作：普通岩钉可自动放绳。靠近队友绳索按方向键上＝挂绳/尝试上升；靠近自己的岩钉按方向键下＝手动补放绳。保留 F3/F4。新增原版安全绳、下降绳及上升绳可见路径的同步显示。手柄和绳索渲染尚未实机验收。
+聊天：双方连通并进入存档后，按回车打开，中文选词后再按回车发送，Esc 取消。
