@@ -15,11 +15,11 @@ public partial class Panel {
  ClimbingV2PawnController pawn;bool movie,theirMovie,theirCamp,camp;
  int action;string note="";float noteUntil,poll;uint peerCoopScene;TheGameBakers.Cairn.BivouacManager biv;
  public bool InRoom()=>udp!=null;
- sealed class Pin {public Vector3 pos;public Quaternion rot;public int id,hp,quality;public int drop=12;public byte uid;public bool lowered;public Piton src;public GameObject obj,anchor;}
+ sealed class Pin {public Vector3 pos;public Quaternion rot;public int id,hp,quality;public int stable;public int drop=12;public byte uid;public bool lowered;public Piton src;public GameObject obj,anchor;}
  List<Pin> mine=new(),other=new();byte pinSerial; byte NextPinId(){while(true){pinSerial=unchecked((byte)(pinSerial+1));if(pinSerial==0)continue;bool used=false;foreach(var p in mine)if(p.uid==pinSerial){used=true;break;}if(!used)return pinSerial;}}HashSet<int> borrowed=new();
  void ClearCoop(){ClearNativeRopes();if(ropeMat)U.Destroy(ropeMat);ropeMat=null;if(pinMaterial)U.Destroy(pinMaterial);pinMaterial=null;
  foreach(var p in mine)if(p.obj)U.Destroy(p.obj);foreach(var p in other){if(p.obj)U.Destroy(p.obj);if(p.anchor)U.Destroy(p.anchor);}
- mine.Clear();other.Clear();tracked.Clear();pinSerial=0;theirMovie=theirCamp=false;peerCoopScene=0;note="";noteUntil=0;}
+ pendingDrop=0;mine.Clear();other.Clear();tracked.Clear();pinSerial=0;theirMovie=theirCamp=false;peerCoopScene=0;note="";noteUntil=0;}
  List<Piton> tracked=new();
  [Hide]public void Observe(Piton p){if(!connected||!p||tracked.Exists(x=>x==p))return;tracked.Add(p);Events.Log("CT observed "+p.name+" id="+p.ItemId.Value+" prefab="+p.IsPartOfPrefab+" snap="+p.Snapped+" fall="+p.IsFalling);}
  void ScanGear(){if(!pawn||!pawn.harness||!pawn.harness.Lifeline)return;
@@ -27,8 +27,12 @@ public partial class Panel {
   for(int i=0;i<list.Count&&i<64;i++){var p=list[i].Piton;if(p&&!p.IsPartOfPrefab)Observe(p);}
   tracked.RemoveAll(x=>!x||!x.gameObject.activeInHierarchy||x.Snapped);foreach(var p in tracked){if(borrowed.Contains(p.GetInstanceID())||!pawn.harness.Lifeline.PlacedPitonsContains(p))continue;
    live.Add(p.GetInstanceID());var tr=((Component)p).transform;var existing=mine.Find(x=>x.src==p);
-   if(existing!=null){existing.pos=tr.position;existing.rot=tr.rotation;existing.hp=p.pitonHp;existing.quality=(int)p.executionQuality;if(existing.lowered)DrawRope(existing);continue;}
-   if(mine.Count>=6)continue;
+   if(existing!=null){existing.stable=RopePolicy.Stability(existing.stable,(existing.pos-tr.position).sqrMagnitude);existing.pos=tr.position;existing.rot=tr.rotation;existing.hp=p.pitonHp;existing.quality=(int)p.executionQuality;if(existing.lowered)DrawRope(existing);continue;}
+   if(mine.Count>=6){
+    int far=0;for(int j=1;j<mine.Count;j++)if((mine[j].pos-actor.position).sqrMagnitude>(mine[far].pos-actor.position).sqrMagnitude)far=j;
+    if((tr.position-actor.position).sqrMagnitude>=(mine[far].pos-actor.position).sqrMagnitude)continue;
+    if(mine[far].obj)U.Destroy(mine[far].obj);mine.RemoveAt(far);
+   }
    mine.Add(new Pin{uid=NextPinId(),src=p,pos=tr.position,rot=tr.rotation,id=p.ItemId.Value,hp=p.pitonHp,quality=(int)p.executionQuality});Events.Log("CT pin "+p.ItemId+" "+tr.position);}
   for(int i=mine.Count-1;i>=0;i--)if(!mine[i].src||!live.Contains(mine[i].src.GetInstanceID())){if(mine[i].obj)U.Destroy(mine[i].obj);mine.RemoveAt(i);}
  }
@@ -52,25 +56,29 @@ public partial class Panel {
   if(!pin.lowered||length>pin.drop){pin.drop=length;pin.lowered=true;DrawRope(pin);Events.Log("CT drop length="+pin.drop+" manual="+manual);}
   if(manual)RopeNote("已放绳 "+pin.drop+" 米");
  }
+ [Hide]bool Settled(Pin x)=>!x.src.Snapped&&(!x.src.IsFalling||x.stable>=3);
+ float pendingDrop;
  void AutoDeploy(){
   if(!CanCoop())return;
+  if(pendingDrop>Time.realtimeSinceStartup)Deploy(false);
   float limit=RopeLimit();
   foreach(var pin in mine){
-   if(pin.id!=3||!pin.src||pin.src.IsFalling||pin.src.Snapped)continue;
+   if(pin.id!=3||!pin.src||!Settled(pin))continue;
    var delta=pin.pos-remote;
    if(!RopePolicy.AutoCandidate(delta.y,delta.x*delta.x+delta.z*delta.z))continue;
    Lower(pin,RopePolicy.Length(delta.y,limit),false);
   }
  }
- [Hide]Pin FindOwnPin(){
+ [Hide]Pin FindOwnPin(bool includeSettling=false){
   if(!actor)return null;Pin best=null;float dist=3;
-  foreach(var x in mine){float d=Vector3.Distance(x.pos,actor.position);if(x.id==3&&x.src&&!x.src.IsFalling&&!x.src.Snapped&&d<dist){best=x;dist=d;}}
+  foreach(var x in mine){float d=Vector3.Distance(x.pos,actor.position);if(x.id==3&&x.src&&(includeSettling||Settled(x))&&d<dist){best=x;dist=d;}}
   return best;
  }
- void Deploy(){
+ void Deploy(bool request=true){
   if(!CanCoop())return;
   Pin best=FindOwnPin();
-  if(best==null){RopeNote("靠近自己的普通岩钉");return;}
+  if(best==null){if(request){pendingDrop=Time.realtimeSinceStartup+2;RopeNote("等待附近的普通岩钉固定");}return;}
+  pendingDrop=0;
   int length=RopePolicy.Length(best.pos.y-remote.y,RopeLimit());
   if(length==0){RopeNote("当前安全绳不可用");return;}
   Lower(best,length,true);

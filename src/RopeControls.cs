@@ -1,5 +1,6 @@
 using System;
 static class RopePolicy {
+ public static int Stability(int previous,float deltaSquared)=>deltaSquared>=0&&deltaSquared<.0004f?Math.Min(3,previous+1):0;
  public const int DefaultDrop=12,MaxDrop=30;
  public static bool AutoCandidate(float below,float horizontalSquared)=>float.IsFinite(below)&&float.IsFinite(horizontalSquared)&&below>=1.5f&&below<=MaxDrop&&horizontalSquared>=0&&horizontalSquared<=64;
  public static int Length(float below,float nativeLimit){

@@ -6,7 +6,7 @@ using BepInEx;
 using BepInEx.Unity.IL2CPP;
 using UnityEngine;
 using U=UnityEngine.Object;
-[BepInPlugin("local.cairn.together","Cairn Together + Team Chat","0.6.7.2")]
+[BepInPlugin("local.cairn.together","Cairn Together + Team Chat","0.6.8")]
 public class Plugin:BasePlugin {
  public override void Load(){
  Lab.Init();Events.Install();Panel.Port=Config.Bind("LAN","PeerPort",27888,"Remote UDP port").Value; Panel.Ip=Config.Bind("LAN","PeerIP","127.0.0.1","Host LAN IPv4 on both devices; loopback for local test").Value;
@@ -19,7 +19,7 @@ public partial class Panel:MonoBehaviour {
  [DllImport("user32.dll")]static extern short GetAsyncKeyState(int k);
  bool resized,shown=true,reported; int keys; float scan,next,last;
  Transform actor; UdpClient udp; IPEndPoint peer; Vector3 remote; string status="Offline";
- void StopLink(){ResetChat();ClearWorld();ClearCoop();if(connected&&udp!=null&&peer!=null)try{SendControl(13);}catch{}connected=false;reconnecting=hadPeer=false;attemptStarted=0;peer=null;packets=0;ClearVisual();udp?.Dispose();udp=null;status="Offline";last=-100;}
+ void StopLink(){ClearTravel();ResetChat();ClearWorld();ClearCoop();if(connected&&udp!=null&&peer!=null)try{SendControl(13);}catch{}connected=false;reconnecting=hadPeer=false;attemptStarted=0;peer=null;packets=0;ClearVisual();udp?.Dispose();udp=null;status="Offline";last=-100;}
  void OnDestroy(){Events.current=null;StopLink();ReleaseMenuArt();}
  void Update(){try{
  Events.current=this;TickChat();int now=0;

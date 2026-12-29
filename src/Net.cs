@@ -47,7 +47,7 @@ public partial class Panel {
   if(!connected&&!host&&t>=hello){SendControl(10);hello=t+0.65f;}
   for(int i=0;i<48&&udp.Available>0;i++){
    IPEndPoint from=null;var b=udp.Receive(ref from);
-   int payload=b.Length-AuthWire.Tag;if((payload!=20&&payload!=WorldWire.Size&&payload!=RopeVisualWire.Size&&payload!=ChatChannel.Size)||b[0]!=67||b[1]!=84||b[2]!=WorldWire.Version||!AuthWire.Verify(b,payload,roomKey))continue;
+   int payload=b.Length-AuthWire.Tag;if((payload!=20&&payload!=WorldWire.Size&&payload!=RopeVisualWire.Size&&payload!=TravelSize&&payload!=ChatChannel.Size)||b[0]!=67||b[1]!=84||b[2]!=WorldWire.Version||!AuthWire.Verify(b,payload,roomKey))continue;
    if(peer!=null&&!from.Equals(peer))continue;
    if(host&&payload==20&&b[3]==10){
     if(peer==null){peer=from;nonce=BitConverter.ToInt64(b,4);ticket=RandomId();last=t;}
@@ -55,6 +55,7 @@ public partial class Panel {
    if(peer==null||BitConverter.ToInt64(b,4)!=nonce)continue;
    if(!host&&!connected&&payload==20&&b[3]==11){ticket=BitConverter.ToInt64(b,12);connected=true;hadPeer=true;reconnecting=false;last=t;SendControl(12);continue;}
    if(ticket==0||BitConverter.ToInt64(b,12)!=ticket)continue;
+   if(payload==TravelSize){if(connected&&b[3]==18)ReadTravel(b,t);continue;}
    if(payload==ChatChannel.Size){if(connected)ReceiveChat(b,t);continue;}
    if(host&&b[3]==12){connected=true;hadPeer=true;reconnecting=false;last=t;continue;}
    if(b[3]==13){if(host){connected=false;StartLink(true);}else{connected=false;StopLink();status="Host closed room";}return;}
@@ -74,6 +75,6 @@ if(peer!=null&&t-last>4){if(host){Debug.Log("CT host peer timeout");StartLink(tr
   if(t<next)return;next+=1f/60f;if(next<t-.0167f)next=t;
   var b=outgoing;b[0]=67;b[1]=84;b[2]=WorldWire.Version;b[3]=14;
   BitConverter.TryWriteBytes(b.AsSpan(4),nonce);BitConverter.TryWriteBytes(b.AsSpan(12),ticket);Capture();WriteCoop(b);WriteWorld(b);BitConverter.TryWriteBytes(b.AsSpan(926),stamp);
-  try{if(AuthWire.Sign(b,WorldWire.Size,roomKey)){udp.Send(b,b.Length,peer);sent++;}TransmitNativeRopes(t);}catch(SocketException e)when(e.ErrorCode==10054||e.ErrorCode==10035){}
+  try{if(AuthWire.Sign(b,WorldWire.Size,roomKey)){udp.Send(b,b.Length,peer);sent++;}TransmitNativeRopes(t);SendTravel(t);}catch(SocketException e)when(e.ErrorCode==10054||e.ErrorCode==10035){}
  }
 }

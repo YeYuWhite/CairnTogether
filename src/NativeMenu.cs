@@ -137,6 +137,8 @@ public partial class Panel {
    nativeDetails=NativeText(group,"World",WorldLabel(),26,new Vector2(.36f,.05f),new Vector2(.96f,.30f));
    if(host){NativeButton(root,"Reveal",revealSecret?RoomSecret:"查看房间口令",new Vector2(.035f,.19f),new Vector2(.965f,.28f),()=>{revealSecret=!revealSecret;BuildNativePanel();},plain);}
    else{NativeButton(root,"Sync","同步世界状态",new Vector2(.035f,.19f),new Vector2(.965f,.28f),()=>RequestWorld(),plain);}
+   if(f==RoomPhase.HostOnline||f==RoomPhase.GuestOnline)
+    NativeButton(root,"Teleport","传送到队友处",new Vector2(.035f,.095f),new Vector2(.965f,.185f),TeleportHere,accent);
    primary=NativeButton(root,"Leave",host?"关闭房间":"断开连接",new Vector2(.40f,.005f),new Vector2(.965f,.09f),AskLeave,new Color(.48f,.27f,.25f,.9f));
   }else if(f==RoomPhase.GuestConnecting||f==RoomPhase.Reconnecting){
    var group=Card(root,"Progress",.38f,.70f);
