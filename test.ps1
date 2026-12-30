@@ -7,7 +7,7 @@ $csc=Join-Path $Matches[2] "$($Matches[1])/Roslyn/bincore/csc.dll"
 $pack=Get-ChildItem -LiteralPath (Join-Path $root 'packs/Microsoft.NETCore.App.Ref') -Directory | Where-Object Name -Like '8.*' | Sort-Object Name | Select-Object -Last 1
 $refs=Get-ChildItem -LiteralPath (Join-Path $pack.FullName 'ref/net8.0') -Filter *.dll | ForEach-Object {'/r:'+$_.FullName}
 $dist=Join-Path $PSScriptRoot 'dist/tests';New-Item -ItemType Directory -Path $dist -Force | Out-Null
-$cases=@{ChatCheck=@('ChatLog','ChatChannel','AuthWire','WorldWire');AuthCheck=@('AuthWire','WorldWire');WorldCheck=@('WorldWire');MotionCheck=@('Motion');RoomFlowCheck=@('RoomFlow');RopeCheck=@('RopeControls');RopeVisualCheck=@('RopeVisualWire','AuthWire','WorldWire')}
+$cases=@{HudRegression=@("RescuePromptModel","SharedAnchorProtocol","RopeControls","WorldWire");AnchorRegression=@("SharedAnchorProtocol","RopeControls");ChatCheck=@('ChatLog','ChatChannel','AuthWire','WorldWire');AuthCheck=@('AuthWire','WorldWire');WorldCheck=@('WorldWire');MotionCheck=@('Motion');RoomFlowCheck=@('RoomFlow');RopeCheck=@('RopeControls');RopeVisualCheck=@('RopeVisualWire','AuthWire','WorldWire');RescueRegression=@('RopeControls','TetherGeometry','RescueEligibility');ReceiverRegression=@('RopeControls','TetherGeometry','RescueEligibility','ReceiverDrive');PresenceRegression=@('PeerPresence','ChatLog','WorldWire','AuthWire');LinkRegression=@('LinkWire','ChatChannel','ChatLog','AuthWire','WorldWire')}
 foreach($name in $cases.Keys){
  $out=Join-Path $dist "$name.dll"
  $src=@($cases[$name] | ForEach-Object {Join-Path $PSScriptRoot "src/$_.cs"})

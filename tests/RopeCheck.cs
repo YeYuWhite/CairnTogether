@@ -2,23 +2,25 @@ using System;
 static class RopeCheck{
  static void Check(bool ok,string name){if(!ok)throw new Exception(name);}
  static void Main(){
-  Check(RopePolicy.AutoCandidate(1.5f,64),"edge candidate");
-  Check(!RopePolicy.AutoCandidate(0,0)&&!RopePolicy.AutoCandidate(-4,0)&&!RopePolicy.AutoCandidate(12,65)&&!RopePolicy.AutoCandidate(31,0),"outside candidate");
-  Check(!RopePolicy.AutoCandidate(float.NaN,0)&&!RopePolicy.AutoCandidate(2,float.PositiveInfinity),"nonfinite");
-  Check(RopePolicy.Length(2,30)==12&&RopePolicy.Length(18,30)==20&&RopePolicy.Length(29,40)==30,"drop adaptive");
-  Check(RopePolicy.Length(20,8.9f)==8&&RopePolicy.Length(20,1.9f)==0&&RopePolicy.Length(20,float.NaN)==0,"native range");
-  int stable=0;
-  for(int i=0;i<3;i++)stable=RopePolicy.Stability(stable,.0001f);
-  Check(stable==3&&RopePolicy.Stability(stable,0)==3,"fixed pin with stale falling flag");
-  Check(RopePolicy.Stability(stable,.01f)==0&&RopePolicy.Stability(stable,float.NaN)==0,"moving or invalid anchor resets stability");
+  var left=new TowState();var right=new TowState();
+  Check(!left.Start(3,true)&&!left.Start(float.NaN,true)&&left.Start(1,true),"tie range");
+  right.Receive(left.Id,0,1,false,true,true);Check(right.Leading&&!right.Following,"only requester moves");
+  right.Stop(left.Id);left.Receive(0,right.Rejected,1,true,true,true);Check(!left.Following,"release");
+  Check(left.Start(1,true)&&right.Start(1,true),"retry");left.Receive(right.Id,0,1,true,true,true);right.Receive(left.Id,0,1,false,true,true);
+  Check(left.Following&&right.Leading&&!right.Following,"simultaneous");
+  left.Receive(0,0,7,true,true,true);Check(!left.Following,"distance break");
+  Check(TowState.Pull(1,.1f)==0&&TowState.Pull(3,.1f)==.2f&&TowState.Pull(7,.1f)==0,"bounded pull");
+  Check(!left.Start(1,false),"unsecured leader");
+  left.Receive(7,0,1,false,false,true);Check(!left.Leading&&left.Rejected==7,"cannot accept without anchor");
+  left.Start(1,true);left.Receive(0,0,1,false,false,false);Check(!left.Following,"anchor lost");
   var c=new RopeButtons();
   Check(c.Poll(false,true,false,true,true)==0&&c.Poll(true,true,false,true,true)==0,"no held trigger after pause");
   Check(c.Poll(true,false,false,true,true)==0&&c.Poll(true,true,false,true,true)==5&&c.Poll(true,true,false,true,true)==0,"clip once");
-  Check(c.Poll(true,false,false,true,true)==0&&c.Poll(true,false,true,true,true)==4&&c.Poll(true,false,true,true,true)==0,"lower once");
+  Check(c.Poll(true,false,false,true,true)==0&&c.Poll(true,false,true,true,true)==4&&c.Poll(true,false,true,true,true)==0,"untie once");
   Check(c.Poll(true,false,false,true,true)==0&&c.Poll(true,true,true,true,true)==0&&c.Poll(true,true,false,true,true)==0,"ambiguous press");
   Check(c.Poll(true,false,false,false,false)==0&&c.Poll(true,true,false,false,false)==0&&c.Poll(true,true,false,true,false)==0,"outside range and entering range while held");
   Check(c.Poll(true,false,false,true,false)==0&&c.Poll(true,true,false,true,false)==5,"rearm near target");
-  Check(c.Poll(true,false,false,true,false)==0&&c.Poll(true,false,true,true,false)==0,"no own pin");
-  Console.WriteLine("PASS automatic rope limits and contextual single-button input");
+  Check(c.Poll(true,false,false,true,false)==0&&c.Poll(true,false,true,true,false)==0,"not tied");
+  Console.WriteLine("PASS partner tether and contextual single-button input");
  }
 }

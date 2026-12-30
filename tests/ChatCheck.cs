@@ -14,7 +14,7 @@ class Tests {
         Check(ChatLog.Alpha(4.6f,5)>0 && ChatLog.Alpha(4.6f,5)<1 && ChatLog.Alpha(5,5)==0 && ChatLog.Alpha(5,7)==1 && ChatLog.Alpha(7,7)==0,"fade timing");
         Check(ChatText.Clean(new string('山',159)+"🌄").Length==159 && ChatText.Backspace("山🌄")=="山","Unicode boundary");
         var a=new ChatChannel();var b=new ChatChannel();
-        byte[] key=AuthWire.Key("test-only-1234567");
+        byte[] key=System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
         string name=new string('山',28),text=new string('峰',160);
         Check(a.Enqueue(name,text,11,12,key),"max length Chinese");
         byte[] packet=null,ack=null; int deliveries=0,failures=0;

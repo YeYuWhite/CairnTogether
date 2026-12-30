@@ -17,3 +17,8 @@ sdk/
 BepInEx/
 backup*/
 Saved Games/
+cloud-test-results/
+__pycache__/
+.env
+*.pem
+*.pfx

@@ -1,7 +1,6 @@
 ﻿param(
  [Parameter(Mandatory=$true)][string]$GamePath,
- [string]$DotnetPath='dotnet',
- [string]$LabSource=''
+ [string]$DotnetPath='dotnet'
 )
 $ErrorActionPreference='Stop'
 $game=(Resolve-Path -LiteralPath $GamePath).Path
@@ -15,10 +14,8 @@ $refs=foreach($pattern in $patterns){$files=Get-ChildItem -Path (Join-Path $game
 $sources=Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'src') -Filter *.cs -File | ForEach-Object FullName
 $dist=Join-Path $PSScriptRoot 'dist';New-Item -ItemType Directory -Path $dist -Force | Out-Null
 $out=Join-Path $dist 'CairnTogether.dll'
-$extra=@()
-if($LabSource){$extra=@('/define:CT_TEST',(Resolve-Path -LiteralPath $LabSource).Path);$out=Join-Path $dist 'CairnTogether.lab.dll'}
 $rsp=Join-Path $dist 'build.rsp'
-@($refs + $sources + $extra) | ForEach-Object { '"'+$_+'"' } | Set-Content -LiteralPath $rsp -Encoding UTF8
-& $DotnetPath $csc /nologo /define:CAIRN /unsafe /nostdlib /target:library /optimize+ /utf8output "/out:$out" "@$rsp"
+@($refs + $sources) | ForEach-Object { '"'+$_+'"' } | Set-Content -LiteralPath $rsp -Encoding UTF8
+& $DotnetPath $csc /nologo /define:CAIRN /unsafe /nostdlib /target:library /optimize+ /deterministic+ /utf8output "/out:$out" "@$rsp"
 if($LASTEXITCODE -ne 0){throw '编译失败。'}
 Write-Host "编译成功：$out"

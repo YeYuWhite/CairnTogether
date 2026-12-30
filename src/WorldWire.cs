@@ -1,6 +1,6 @@
 using System;
 static class WorldWire {
- public const int Offset=934, Size=948; public const byte Version=8;
+ public const int Offset=934, Size=948; public const byte Version=16;
  public static uint SceneId(string name){uint h=2166136261;foreach(char c in name??""){h=(h^(byte)c)*16777619;h=(h^(byte)(c>>8))*16777619;}return h;}
  public static void Clear(byte[] data)=>data.AsSpan(Offset,Size-Offset).Clear();
  public static bool Write(byte[] data,float time,int weather,uint scene,bool busy){

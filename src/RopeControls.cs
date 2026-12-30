@@ -1,23 +1,47 @@
 using System;
-static class RopePolicy {
- public static int Stability(int previous,float deltaSquared)=>deltaSquared>=0&&deltaSquared<.0004f?Math.Min(3,previous+1):0;
- public const int DefaultDrop=12,MaxDrop=30;
- public static bool AutoCandidate(float below,float horizontalSquared)=>float.IsFinite(below)&&float.IsFinite(horizontalSquared)&&below>=1.5f&&below<=MaxDrop&&horizontalSquared>=0&&horizontalSquared<=64;
- public static int Length(float below,float nativeLimit){
-  if(!float.IsFinite(below)||!float.IsFinite(nativeLimit)||nativeLimit<2)return 0;
-  int limit=(int)Math.Floor(Math.Clamp(nativeLimit,2,MaxDrop));
-  int need=(int)Math.Ceiling(Math.Clamp(below+1.5f,2,MaxDrop));
-  return Math.Min(limit,Math.Max(DefaultDrop,need));
+
+// One session, one explicit requester, one acknowledged leader request.
+sealed class TowState {
+ public bool Following {get;private set;}
+ public bool Leading => LeadId!=0;
+ public int Id {get;private set;}
+ public int LeadId {get;private set;}
+ public int Rejected {get;private set;}
+ public const float Reach=2.5f,Break=6f,Slack=1.3f;
+ public bool Start(float distance,bool peerSecured){
+  if(!peerSecured||Following||Leading||!InRange(distance,Reach))return false;
+  Id=Id==int.MaxValue?1:Id+1;Following=true;return true;
  }
+ public bool Confirmed(int acknowledgement)=>Following&&Id>0&&acknowledgement==Id;
+ public void Stop(int request){
+  if(LeadId>0)Rejected=LeadId;
+  if(request>0)Rejected=request;
+  LeadId=0;Following=false;
+ }
+ public void Reset(){Following=false;Id=LeadId=Rejected=0;}
+ public void Receive(int request,int reject,float distance,bool host,bool secured,bool peerSecured,bool allowNew=true){
+  if(Following&&(!peerSecured||reject==Id))Following=false;
+  if(!InRange(distance,Break)){Stop(request);return;}
+  if(!secured){if(request>0)Rejected=request;LeadId=0;return;}
+  if(request<=0||request==Rejected){LeadId=0;return;}
+  // A new ID is a new attachment, even if a cancellation datagram was lost.
+  bool existing=request==LeadId;
+  if(!existing&&(!allowNew||!InRange(distance,Reach+.5f))){Rejected=request;LeadId=0;return;}
+  // Stable resolution if both players issue a follow request on the same frame.
+  if(Following&&host){Rejected=request;LeadId=0;return;}
+  Following=false;LeadId=request;
+ }
+ public static bool InRange(float distance,float max) => float.IsFinite(distance)&&distance>=0&&distance<=max;
+ public static float Pull(float distance,float dt)=>InRange(distance,Break)&&distance>Slack&&float.IsFinite(dt)&&dt>0?Math.Min(distance-Slack,Math.Min(dt,.05f)*4f):0;
 }
 // A deliberate single press; does not repeat on hold, or trigger merely by entering range.
 sealed class RopeButtons {
  bool armed;
- public int Poll(bool enabled,bool up,bool down,bool canClip,bool canLower){
+ public int Poll(bool enabled,bool up,bool down,bool canTie,bool canUntie){
   if(!enabled){armed=false;return 0;}
   if(!up&&!down){armed=true;return 0;}
   if(!armed)return 0;armed=false;
   if(up&&down)return 0;
-  return up&&canClip?5:down&&canLower?4:0;
+  return up&&canTie?5:down&&canUntie?4:0;
  }
 }

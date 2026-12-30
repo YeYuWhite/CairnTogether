@@ -85,7 +85,7 @@ namespace TeamChat {
             try { priorMode=UnityEngine.Input.imeCompositionMode; legacy=true; }
             catch(Exception) { legacy=false; }
             EnableIme();
-            k.SetIMECursorPosition(new Vector2(32,Screen.height-60));
+            k.SetIMECursorPosition(new Vector2(32,Screen.height*.59f-60));
             Suspend();
         }
         public void Close() {

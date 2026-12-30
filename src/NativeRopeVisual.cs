@@ -10,7 +10,22 @@ public partial class Panel {
  readonly byte[] ropePacket=new byte[RopeVisualWire.Size+AuthWire.Tag];
  readonly HashSet<int> nativeRopeIds=new();
  int ropeSendSeq,ropeSeen;bool ropeSeenValid;float nextRopeSend,ropeReceivedAt,ropeLastWarn=-100;uint ropeScene;
- Material nativeRopeMaterial;
+ LineRenderer ropeTemplate;float templateNext;
+ [Hide]LineRenderer MakeLine(string name){
+  if(!ropeTemplate){
+   if(Time.realtimeSinceStartup<templateNext||!pawn)return null;
+   templateNext=Time.realtimeSinceStartup+1;
+   var bot=pawn.associatedRobotPawn;if(!bot)return null;
+   foreach(var l in bot.GetComponentsInChildren<LineRenderer>(true))if(l&&l.sharedMaterial&&l.sharedMaterial.name.StartsWith("GP_Rope_MC",StringComparison.Ordinal)){ropeTemplate=l;break;}
+   if(!ropeTemplate)return null;
+  }
+  var src=ropeTemplate;var obj=new GameObject(name);obj.layer=src.gameObject.layer;obj.SetActive(false);
+  var line=obj.AddComponent<LineRenderer>();line.sharedMaterials=src.sharedMaterials;line.useWorldSpace=true;
+  line.widthCurve=src.widthCurve;line.widthMultiplier=src.widthMultiplier;line.colorGradient=src.colorGradient;
+  line.textureMode=src.textureMode;line.alignment=src.alignment;line.generateLightingData=true;
+  line.numCornerVertices=src.numCornerVertices;line.numCapVertices=src.numCapVertices;
+  Events.Log("CT line material="+line.sharedMaterial.name+" width="+line.startWidth);return line;
+ }
  [Hide]int SampleNativeRope(LogicalRope rope,float[] xyz){
   if(!rope||!rope.IsInitialized||!rope.Visible||!nativeRopeIds.Add(rope.GetInstanceID()))return 0;
   // Prefer the actual native line renderer; its coordinates can be local or world.
@@ -70,12 +85,7 @@ public partial class Panel {
   for(int s=0;s<RopeVisualWire.Slots;s++){
    var line=remoteRopeLines[s];int n=ropeRecvCounts[s];
    if(!show||n<2){if(line)line.gameObject.SetActive(false);continue;}
-   if(!line){
-    if(!nativeRopeMaterial){var shader=Shader.Find("Sprites/Default")??Shader.Find("Universal Render Pipeline/Unlit");if(!shader)return;nativeRopeMaterial=new Material(shader);}
-    var obj=new GameObject("CT remote native rope "+s);line=remoteRopeLines[s]=obj.AddComponent<LineRenderer>();
-    line.sharedMaterial=nativeRopeMaterial;line.useWorldSpace=true;line.widthMultiplier=.027f;line.numCapVertices=3;line.numCornerVertices=2;
-    line.startColor=line.endColor=Color.Lerp(RoleColor(!host),new Color(.95f,.91f,.8f),.65f);
-   }
+   if(!line){line=remoteRopeLines[s]=MakeLine("CT remote rope "+s);if(!line)continue;}
    line.positionCount=n;for(int i=0;i<n;i++){
     int j=i*3;var q=new Vector3(ropeRecvPoints[s][j],ropeRecvPoints[s][j+1],ropeRecvPoints[s][j+2]);
     if(ropePrevCounts[s]==n){var p=new Vector3(ropePrevPoints[s][j],ropePrevPoints[s][j+1],ropePrevPoints[s][j+2]);q=Vector3.Lerp(p,q,blend);}
@@ -86,7 +96,7 @@ public partial class Panel {
  }
  void ClearNativeRopes(){
   for(int i=0;i<remoteRopeLines.Length;i++){if(remoteRopeLines[i])U.Destroy(remoteRopeLines[i].gameObject);remoteRopeLines[i]=null;}
-  if(nativeRopeMaterial)U.Destroy(nativeRopeMaterial);nativeRopeMaterial=null;
+  ropeTemplate=null;templateNext=0;
   Array.Clear(ropeRecvCounts,0,ropeRecvCounts.Length);Array.Clear(ropePrevCounts,0,ropePrevCounts.Length);
   ropeSeenValid=false;ropeSeen=ropeSendSeq=0;ropeReceivedAt=nextRopeSend=0;ropeScene=0;
  }

@@ -43,7 +43,7 @@ internal sealed class ChatChannel {
         item.Attempts++; item.Next=now+.45f; transmit(item.Packet);
     }
     public void Receive(byte[] b,float now,byte[] key,Action<byte[]> transmit,Action<string,string> display) {
-        if(b.Length!=Size+AuthWire.Tag) return;
+        if(b.Length!=Size+AuthWire.Tag || !AuthWire.Verify(b,Size,key)) return;
         int id=BitConverter.ToInt32(b,20); if(id<=0) return;
         if(b[3]==Ack) {
             if(queue.Count>0 && id==BitConverter.ToInt32(queue.Peek().Packet,20)) queue.Dequeue();

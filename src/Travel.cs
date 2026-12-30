@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Runtime.InteropServices;
 using UnityEngine;
 using Mode=PawnControllerSwitcher.Mode;
@@ -30,7 +30,7 @@ public partial class Panel {
    BitConverter.TryWriteBytes(b.AsSpan(20),++travelSeq);BitConverter.TryWriteBytes(b.AsSpan(24),SceneKey());
    MemoryMarshal.Write(b.AsSpan(28),ref s);
    if(AuthWire.Sign(b,TravelSize,roomKey))udp.Send(b,b.Length,peer);
-  }catch(Exception e){nextTravel=t+2;if(Lab.role!=null)Events.Log("CT pose unavailable "+e.Message);}
+  }catch(Exception){nextTravel=t+2;}
  }
  [Hide]void ReadTravel(byte[] b,float t){
   int seq=BitConverter.ToInt32(b,20);if(seq<=travelSeen)return;
@@ -38,6 +38,7 @@ public partial class Panel {
   travelSeen=seq;travelScene=BitConverter.ToUInt32(b,24);destination=s;travelAt=t;
  }
  void TeleportHere(){
+  if(tow.Following||tow.Leading){inputError="请先解开牵引绳";return;}
   float t=Time.realtimeSinceStartup;
   if(!connected||!linked||!ready||!actor||!pawn||movie||theirMovie||camp||theirCamp||travelScene!=SceneKey()||peerCoopScene!=travelScene||t-last>.7f||t-travelAt>.7f||!(Vector3.Distance(remote,destination.transform.worldPos)<2)){
    inputError="队友姿势未就绪，请在同一场景站稳后重试";return;

@@ -10,7 +10,7 @@ public partial class Panel {
    bool enabled=Application.isFocused&&!chatHud.Input.Active&&CanCoop();
    if(pad==null){ropeButtons.Poll(false,false,false,false,false);return;}
    int command=ropeButtons.Poll(enabled,pad.dpad.up.isPressed,pad.dpad.down.isPressed,
-    enabled&&CanClipNearby(),enabled&&FindOwnPin(true)!=null);
+    enabled&&NearPartner(),tow.Following||tow.Leading||offeringUntil>Time.realtimeSinceStartup);
    if(command!=0&&action==0)action=command;
   }catch(System.Exception e){padInputFailed=true;Events.Log("CT gamepad input unavailable: "+e.Message);}
  }
