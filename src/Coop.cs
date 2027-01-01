@@ -33,7 +33,7 @@ public partial class Panel {
   b.AsSpan(700,226).Clear();SendName(b);b[700]=(byte)((movie?1:0)|(camp?2:0));
   if(!actor||!ready||!pawn)return;
   BitConverter.TryWriteBytes(b.AsSpan(701),SceneKey());
-  // Leave byte 709 zero: no legacy pitons. Only the follower can request its own movement.
+  // 705..708 are the optional process presence marker; leave byte 709 zero (no legacy pitons). Only the follower can request its own movement.
   b[736]=(byte)(secured?1:0);b[737]=(byte)(offeringUntil>Time.realtimeSinceStartup&&secured?1:0);b[738]=(byte)(gripping?1:0);
   b[710]=92;b[711]=(byte)(tow.Following?1:0);
   BitConverter.TryWriteBytes(b.AsSpan(712),tow.Id);BitConverter.TryWriteBytes(b.AsSpan(716),tow.Rejected);

@@ -8,12 +8,17 @@ public partial class Panel {
     public static string ChatName;
     public static BepInEx.Configuration.ConfigEntry<string> NameEntry;
     readonly PeerPresence presence=new PeerPresence();
+    static readonly uint localPresenceId=PresenceWire.NewSession();
+    string presenceRoom="";
     string peerName=>presence.Name;
     static string CleanName(string s)=>NicknameWire.Clean(s);
     string LocalName()=>NicknameWire.Display(ChatName);
-    [Hide]void SendName(byte[] b)=>NicknameWire.Write(b,ChatName);
-    [Hide]void ReadName(byte[] b){if(NicknameWire.TryRead(b,out var name)){var msg=presence.Observe(name);if(msg!=null)chatHud.Event(msg);}}
-    void LeftRoom(){var msg=presence.Leave();if(msg!=null)chatHud.Event(msg);}
+    [Hide]void SendName(byte[] b){NicknameWire.Write(b,ChatName);PresenceWire.Write(b,localPresenceId);}
+    [Hide]void ReadName(byte[] b){if(NicknameWire.TryRead(b,out var name)){float now=Time.realtimeSinceStartup;TickPresence(now);var msg=presence.Observe(name,PresenceWire.Read(b),now);if(msg!=null)chatHud.Event(msg);}}
+    string PresenceRoomKey(bool server)=>server?("host:"+BindLan+":"+Port):("guest:"+(Ip??"").Trim().ToLowerInvariant()+":"+Port);
+    void MarkPeerAbsent(float since,PresenceLeaveKind kind){float now=Time.realtimeSinceStartup;presence.Absent(float.IsFinite(since)?Math.Clamp(since,0,now):now,kind);}
+    void TickPresence(float now){string msg;while((msg=presence.ExpireOne(now))!=null)chatHud.Event(msg);}
+    void ResetPresence(){presence.Reset();presenceRoom="";chatHud.ClearPresenceEvents();}
     readonly ChatHud chatHud=new ChatHud();
     readonly ChatChannel channel=new ChatChannel();
     bool chatError;

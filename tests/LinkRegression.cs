@@ -2,6 +2,7 @@ using System;
 using System.Net;
 using System.Net.Sockets;
 using System.Collections.Generic;
+using System.Linq;
 class LinkRegression {
  static void Check(bool c,string label){if(!c)throw new Exception(label);Console.WriteLine("PASS "+label);}
  static byte[] Receive(UdpClient socket,out IPEndPoint source){source=null;return socket.Receive(ref source);}
@@ -39,6 +40,15 @@ class LinkRegression {
   chatA.Tick(1,p=>throw new Exception("sent after acknowledged"),()=>throw new Exception());
   var bye=LinkWire.Frame(LinkWire.Leave,nonce,ticket,key);b.Send(bye,bye.Length,ea);var receivedBye=Receive(a,out sender);
   Check(LinkWire.Authenticated(receivedBye,20,nonce,ticket,key)&&receivedBye[3]==LinkWire.Leave,"signed UDP departure");
+  // Execute the same production departure helper; drop the first copy and
+  // receive the two actual UDP packets. Verify both are scoped to the old
+  // session, so re-opening only accepts the first.
+  int attempts=0;LinkWire.SendDeparture(nonce,ticket,key,p=>{attempts++;if(attempts==1)return;b.Send(p,p.Length,ea);});
+  var repeated=Receive(a,out sender);var lastBye=Receive(a,out sender);
+  Check(attempts==3&&LinkWire.DepartureCopies==3&&LinkWire.Authenticated(repeated,20,nonce,ticket,key)&&LinkWire.Authenticated(lastBye,20,nonce,ticket,key)&&lastBye.SequenceEqual(repeated),"redundant signed UDP departure survives first-packet loss");
+  Check(!LinkWire.Authenticated(lastBye,20,nonce+1,ticket+1,key),"repeated leave cannot affect re-opened session");
+  attempts=0;LinkWire.SendDeparture(nonce,ticket,key,p=>{if(++attempts==1)throw new SocketException();});
+  Check(attempts==3,"departure retry continues after socket send failure");
   byte[] newKey=System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
   Check(!LinkWire.Authenticated(msg,ChatChannel.Size,nonce+1,ticket+1,newKey),"previous session packet rejected after reconnect");
   Check(LinkFreshness.Recent(.69f,0)&&!LinkFreshness.Recent(.7f,0)&&!LinkFreshness.Recent(-1,0),"motion expires at 700ms");

@@ -2,8 +2,6 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.UI;
-using TMPro;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Hide=Il2CppInterop.Runtime.Attributes.HideFromIl2CppAttribute;
 using U=UnityEngine.Object;
@@ -66,26 +64,25 @@ public partial class Panel {
 
  // Native gameplay prompts own the lowest row. Detect that occupied rectangle
  // in screen space, and keep our centered row above it. No original HUD object,
- // action, localization table, or input sprite is changed.
- readonly Dictionary<RescueHudKey,Sprite> nativeCueSprites=new();
- RescueInputFamily nativeCueFamily;
+ // action, localization table, or original HUD asset is changed.
+ // Do not retain game-owned image/atlas/font handles: their lifetime belongs
+ // to another UI. All rescue graphics below are created and owned locally.
+ RescueInputFamily nativePromptFamily;
  float nextNativeCueScan,nativePromptTop,lastRescueHudTop,lastRescueHudBottom;
- Font rescueHudFont;bool rescueFontOwned;
+ Font rescueHudFont;float nextHudError;
  GUIStyle rescueTextStyle,rescueKeyStyle;
  int rescueFontPx;
  Texture2D rescueKeyCap;
  Texture2D[] rescueIcons;
  Il2CppStructArray<Vector3> rescueCorners;
 
- void RefreshNativeCueArt(float now){
-  if(now<nextNativeCueScan&&nativeCueFamily==localInputFamily)return;
-  nextNativeCueScan=now+.65f;nativeCueFamily=localInputFamily;nativeCueSprites.Clear();nativePromptTop=0;
+ void RefreshNativePromptBounds(float now){
+  if(now<nextNativeCueScan&&nativePromptFamily==localInputFamily)return;
+  nextNativeCueScan=now+.65f;nativePromptFamily=localInputFamily;nativePromptTop=0;
   try{
    if(rescueCorners==null)rescueCorners=new Il2CppStructArray<Vector3>(4);
    foreach(var panel in U.FindObjectsOfType<GameplayPromptUI>(false)){
     if(!panel||!panel.Displayed||!panel.gameObject.activeInHierarchy)continue;
-    if(!rescueHudFont||rescueFontOwned){var label=panel.GetComponentInChildren<TMP_Text>(true);if(label&&label.font&&label.font.sourceFontFile){if(rescueFontOwned&&rescueHudFont)U.Destroy(rescueHudFont);rescueHudFont=label.font.sourceFontFile;rescueFontOwned=false;rescueFontPx=0;}}
-    RememberNativeCue(panel.InputImage0);RememberNativeCue(panel.InputImage1);
     var rt=panel.transform.TryCast<RectTransform>();if(!rt)continue;rt.GetWorldCorners(rescueCorners);
     var canvas=panel.GetComponentInParent<Canvas>();Camera cam=canvas&&canvas.renderMode!=RenderMode.ScreenSpaceOverlay?canvas.worldCamera:null;
     float xmin=float.MaxValue,xmax=-float.MaxValue,ymin=float.MaxValue,ymax=-float.MaxValue;
@@ -94,29 +91,28 @@ public partial class Panel {
    }
   }catch{/* Old or incomplete HUD prefab: the fixed safe bottom margin remains. */}
  }
- [Hide]void RememberNativeCue(TGBTools.InputImage.InputImage image){
-  if(!image||!image.Image||!image.Image.sprite||!image.Image.gameObject.activeInHierarchy)return;
-  string path=(image.GetPath()??"").ToLowerInvariant().TrimEnd('/');
-  foreach(RescueHudKey k in new[]{RescueHudKey.Grip,RescueHudKey.Up,RescueHudKey.Down,RescueHudKey.Left,RescueHudKey.Right,RescueHudKey.Reel,RescueHudKey.Release}){
-   string rel=RescuePromptModel.NativePath(k,localInputFamily);if(path==rel||path.EndsWith("/"+rel,StringComparison.Ordinal)||k==RescueHudKey.Grip&&localInputFamily==RescueInputFamily.Keyboard&&path.EndsWith("/rightshift",StringComparison.Ordinal)){nativeCueSprites[k]=image.Image.sprite;break;}
-  }
- }
  void InitRescueCueArt(float scale){
-  if(!rescueHudFont){rescueHudFont=Font.CreateDynamicFontFromOSFont("Microsoft YaHei",24);rescueFontOwned=true;}
+  if(!rescueHudFont){rescueHudFont=Font.CreateDynamicFontFromOSFont("Microsoft YaHei",24);if(!rescueHudFont)throw new InvalidOperationException("Rescue HUD font unavailable");rescueHudFont.hideFlags=HideFlags.HideAndDontSave;rescueTextStyle=rescueKeyStyle=null;rescueFontPx=0;}
   int fs=Mathf.Max(11,Mathf.RoundToInt(17*scale));if(rescueTextStyle==null||rescueFontPx!=fs){rescueFontPx=fs;
    rescueTextStyle=new GUIStyle(GUI.skin.label){font=rescueHudFont,fontSize=fs,alignment=TextAnchor.MiddleCenter,wordWrap=false};rescueTextStyle.normal.textColor=Color.white;rescueTextStyle.padding=new RectOffset(0,0,0,0);
    rescueKeyStyle=new GUIStyle(rescueTextStyle){fontSize=Mathf.Max(10,Mathf.RoundToInt(13.5f*scale)),fontStyle=FontStyle.Bold};rescueKeyStyle.normal.textColor=new Color(.13f,.15f,.14f,1);
   }
-  if(rescueKeyCap)return;
-  rescueKeyCap=RescueTexture(24,(x,y)=>{float dx=Math.Max(0,Math.Abs(x-.5f)-.43f),dy=Math.Max(0,Math.Abs(y-.5f)-.39f);float a=Mathf.Clamp01((.062f-Mathf.Sqrt(dx*dx+dy*dy))*40);return new Color(1,1,1,a);});
-  rescueIcons=new Texture2D[8];
+  if(OwnedCueArtReady())return;
+  ReleaseOwnedTextures();
+  Texture2D cap=null;var icons=new Texture2D[8];
+  try{
+   cap=RescueTexture(24,(x,y)=>{float dx=Math.Max(0,Math.Abs(x-.5f)-.43f),dy=Math.Max(0,Math.Abs(y-.5f)-.39f);float a=Mathf.Clamp01((.062f-Mathf.Sqrt(dx*dx+dy*dy))*40);return new Color(1,1,1,a);});
   // 0..3 left-stick directional glyphs; 4..5 D-pad glyphs; 6 controller;
   // 7 keyboard. Small white silhouettes, black direction details, no emoji.
-  for(int n=0;n<6;n++){int kind=n;rescueIcons[n]=RescueTexture(48,(x,y)=>DrawDirectionalIcon(kind,x,y));}
-  rescueIcons[6]=RescueTexture(48,(x,y)=>{float px=x-.5f,py=y-.51f;bool body=(px*px/.205f+py*py/.111f)<.78f||Math.Pow((x-.22f)/.17f,2)+Math.Pow((y-.36f)/.24f,2)<1||Math.Pow((x-.78f)/.17f,2)+Math.Pow((y-.36f)/.24f,2)<1;bool holes=Math.Abs(x-.27f)<.032f&&Math.Abs(y-.53f)<.115f||Math.Abs(x-.27f)<.115f&&Math.Abs(y-.53f)<.035f||(new Vector2(x-.73f,y-.53f)).sqrMagnitude<.008f;return body?(holes?new Color(.14f,.17f,.17f,1):Color.white):Color.clear;});
-  rescueIcons[7]=RescueTexture(48,(x,y)=>{bool body=x>.06f&&x<.94f&&y>.20f&&y<.8f;bool holes=y>.31f&&y<.68f&&Mathf.Repeat(x*7,1)>.25f&&Mathf.Repeat(y*5,1)>.27f;return body?(holes?new Color(.14f,.17f,.17f,1):Color.white):Color.clear;});
+  for(int n=0;n<6;n++){int kind=n;icons[n]=RescueTexture(48,(x,y)=>DrawDirectionalIcon(kind,x,y));}
+  icons[6]=RescueTexture(48,(x,y)=>{float px=x-.5f,py=y-.51f;bool body=(px*px/.205f+py*py/.111f)<.78f||Math.Pow((x-.22f)/.17f,2)+Math.Pow((y-.36f)/.24f,2)<1||Math.Pow((x-.78f)/.17f,2)+Math.Pow((y-.36f)/.24f,2)<1;bool holes=Math.Abs(x-.27f)<.032f&&Math.Abs(y-.53f)<.115f||Math.Abs(x-.27f)<.115f&&Math.Abs(y-.53f)<.035f||(new Vector2(x-.73f,y-.53f)).sqrMagnitude<.008f;return body?(holes?new Color(.14f,.17f,.17f,1):Color.white):Color.clear;});
+  icons[7]=RescueTexture(48,(x,y)=>{bool body=x>.06f&&x<.94f&&y>.20f&&y<.8f;bool holes=y>.31f&&y<.68f&&Mathf.Repeat(x*7,1)>.25f&&Mathf.Repeat(y*5,1)>.27f;return body?(holes?new Color(.14f,.17f,.17f,1):Color.white):Color.clear;});
+   rescueKeyCap=cap;rescueIcons=icons;
+  }catch{if(cap)U.Destroy(cap);foreach(var tex in icons)if(tex)U.Destroy(tex);throw;}
  }
- [Hide]Texture2D RescueTexture(int n,Func<float,float,Color> sample){var tex=new Texture2D(n,n,TextureFormat.RGBA32,false);tex.filterMode=FilterMode.Bilinear;tex.wrapMode=TextureWrapMode.Clamp;for(int y=0;y<n;y++)for(int x=0;x<n;x++)tex.SetPixel(x,y,sample((x+.5f)/n,(y+.5f)/n));tex.Apply(false,true);return tex;}
+ bool OwnedCueArtReady(){if(!rescueKeyCap||rescueIcons==null||rescueIcons.Length!=8)return false;foreach(var icon in rescueIcons)if(!icon)return false;return true;}
+ void ReleaseOwnedTextures(){var cap=rescueKeyCap;var icons=rescueIcons;rescueKeyCap=null;rescueIcons=null;if(cap)U.Destroy(cap);if(icons!=null)foreach(var x in icons)if(x)U.Destroy(x);}
+ [Hide]Texture2D RescueTexture(int n,Func<float,float,Color> sample){var tex=new Texture2D(n,n,TextureFormat.RGBA32,false);tex.hideFlags=HideFlags.HideAndDontSave;tex.filterMode=FilterMode.Bilinear;tex.wrapMode=TextureWrapMode.Clamp;for(int y=0;y<n;y++)for(int x=0;x<n;x++)tex.SetPixel(x,y,sample((x+.5f)/n,(y+.5f)/n));tex.Apply(false,true);return tex;}
  [Hide]static Color DrawDirectionalIcon(int kind,float x,float y){
   Vector2 p=new Vector2(x-.5f,y-.5f);bool cross=kind>=4;bool body=cross?(Math.Abs(p.x)<.17f&&Math.Abs(p.y)<.45f||Math.Abs(p.y)<.17f&&Math.Abs(p.x)<.45f):p.sqrMagnitude<.185f;
   if(!body)return Color.clear;
@@ -127,24 +123,27 @@ public partial class Panel {
   return arrow||detail?new Color(.13f,.16f,.16f,1):Color.white;
  }
  int DirectionIndex(RescueHudKey k)=>k==RescueHudKey.Up?0:k==RescueHudKey.Down?1:k==RescueHudKey.Left?2:k==RescueHudKey.Right?3:k==RescueHudKey.Reel?4:k==RescueHudKey.Release?5:-1;
- [Hide]Sprite NativeCue(RescueHudToken token)=>token.Family==nativeCueFamily&&nativeCueSprites.TryGetValue(token.Key,out var icon)&&icon?icon:null;
  [Hide]Color KeyTint(bool press)=>press?new Color(1f,.88f,.58f,1):new Color(.98f,.97f,.92f,.98f);
  [Hide]float CueWidth(RescueHudToken q,float scale){
   if(q.DeviceIcon)return q.Family==RescueInputFamily.Unknown?0:19*scale;
   if(!q.IsKey)return rescueTextStyle.CalcSize(new GUIContent(q.Text??"")).x+1*scale;
-  float kh=22*scale;var icon=NativeCue(q);if(icon){var r=icon.rect;return Math.Clamp(kh*r.width/Math.Max(1f,r.height),kh*.75f,kh*3.1f)+2*scale;}
+  float kh=22*scale;
   if(RescuePromptModel.IsPad(q.Family)&&DirectionIndex(q.Key)>=0)return kh+2*scale;
   return Math.Max(17*scale,rescueKeyStyle.CalcSize(new GUIContent(RescuePromptModel.KeyLabel(q.Key,q.Family))).x+9*scale)+2*scale;
  }
  [Hide]void RescueShadowLabel(Rect r,string value,GUIStyle style,Color tint){var c=GUI.color;GUI.color=new Color(0,0,0,.70f);GUI.Label(new Rect(r.x+1,r.y+1,r.width,r.height),value,style);GUI.color=tint;GUI.Label(r,value,style);GUI.color=c;}
+ [Hide]void DrawOwnedTexture(Rect rect,Texture2D texture){
+  // A strong reference in the panel and KeepAlive through the native call
+  // protect the local wrapper. Never pass a game-owned temporary object.
+  if(!texture)return;GUI.DrawTexture(rect,texture);GC.KeepAlive(texture);
+ }
  [Hide]void DrawRescueToken(RescueHudToken q,Rect r,float scale){
-  var old=GUI.color;if(q.DeviceIcon){if(q.Family!=RescueInputFamily.Unknown&&rescueIcons!=null){float n=18*scale;var icon=RescuePromptModel.IsPad(q.Family)?rescueIcons[6]:rescueIcons[7];GUI.color=new Color(.97f,.96f,.93f,.95f);GUI.DrawTexture(new Rect(r.x,r.center.y-n*.5f,n,n),icon);GUI.color=old;}return;}if(!q.IsKey){RescueShadowLabel(r,q.Text??"",rescueTextStyle,Color.white);return;}
-  float kh=22*scale;Rect key=new Rect(r.x+1*scale,r.center.y-kh*.5f+(q.Pressed?1*scale:0),r.width-2*scale,kh);var sprite=NativeCue(q);
-  if(sprite){try{var tex=sprite.texture;var sr=sprite.textureRect;if(tex){GUI.color=KeyTint(q.Pressed);GUI.DrawTextureWithTexCoords(key,tex,new Rect(sr.x/tex.width,sr.y/tex.height,sr.width/tex.width,sr.height/tex.height),true);GUI.color=old;return;}}catch{}}
+  var old=GUI.color;if(q.DeviceIcon){if(q.Family!=RescueInputFamily.Unknown&&rescueIcons!=null){float n=18*scale;var icon=RescuePromptModel.IsPad(q.Family)?rescueIcons[6]:rescueIcons[7];GUI.color=new Color(.97f,.96f,.93f,.95f);DrawOwnedTexture(new Rect(r.x,r.center.y-n*.5f,n,n),icon);GUI.color=old;}return;}if(!q.IsKey){RescueShadowLabel(r,q.Text??"",rescueTextStyle,Color.white);return;}
+  float kh=22*scale;Rect key=new Rect(r.x+1*scale,r.center.y-kh*.5f+(q.Pressed?1*scale:0),r.width-2*scale,kh);
   int dir=DirectionIndex(q.Key);
-  if(RescuePromptModel.IsPad(q.Family)&&dir>=0&&rescueIcons!=null){GUI.color=new Color(0,0,0,.6f);GUI.DrawTexture(new Rect(key.x+1,key.y+1,key.width,key.height),rescueIcons[dir]);GUI.color=KeyTint(q.Pressed);GUI.DrawTexture(key,rescueIcons[dir]);GUI.color=old;return;}
-  GUI.color=new Color(0,0,0,.55f);GUI.DrawTexture(new Rect(key.x+1,key.y+1,key.width,key.height),rescueKeyCap);
-  GUI.color=KeyTint(q.Pressed);GUI.DrawTexture(key,rescueKeyCap);GUI.color=Color.white;GUI.Label(key,RescuePromptModel.KeyLabel(q.Key,q.Family),rescueKeyStyle);GUI.color=old;
+  if(RescuePromptModel.IsPad(q.Family)&&dir>=0&&rescueIcons!=null){GUI.color=new Color(0,0,0,.6f);DrawOwnedTexture(new Rect(key.x+1,key.y+1,key.width,key.height),rescueIcons[dir]);GUI.color=KeyTint(q.Pressed);DrawOwnedTexture(key,rescueIcons[dir]);GUI.color=old;return;}
+  GUI.color=new Color(0,0,0,.55f);DrawOwnedTexture(new Rect(key.x+1,key.y+1,key.width,key.height),rescueKeyCap);
+  GUI.color=KeyTint(q.Pressed);DrawOwnedTexture(key,rescueKeyCap);GUI.color=Color.white;GUI.Label(key,RescuePromptModel.KeyLabel(q.Key,q.Family),rescueKeyStyle);GUI.color=old;
  }
  [Hide]float GroupWidth(RescueHudToken[] g,float scale){float w=0;foreach(var q in g)w+=CueWidth(q,scale);return w;}
  [Hide]void AddHudRow(List<RescueHudToken[]> rows,RescueHudToken[][] groups,float scale){
@@ -156,8 +155,12 @@ public partial class Panel {
   float total=GroupWidth(row,scale),x=(Screen.width-total)*.5f;foreach(var q in row){float w=CueWidth(q,scale);DrawRescueToken(q,new Rect(x,y,w,h),scale);x+=w;}
  }
  void RenderRescueHud(){
-  if(!CanCoop()||chatHud.Input.Active||nativePanel||Event.current.type!=EventType.Repaint)return;
-  float now=Time.realtimeSinceStartup,scale=Math.Clamp(Screen.height/720f,.65f,2f);RefreshNativeCueArt(now);InitRescueCueArt(scale);
+  if(!CanCoop()||chatHud.Input.Active||nativePanel||Event.current==null||Event.current.type!=EventType.Repaint)return;
+  var old=GUI.color;
+  try{RenderOwnedRescueHud();}catch(Exception e){lastRescueHudTop=lastRescueHudBottom=0;float now=Time.realtimeSinceStartup;if(now>=nextHudError){nextHudError=now+5;Events.Log("CT rescue HUD drawing error: "+e.GetType().Name);}}finally{GUI.color=old;}
+ }
+ void RenderOwnedRescueHud(){
+  float now=Time.realtimeSinceStartup,scale=Math.Clamp(Screen.height/720f,.65f,2f);RefreshNativePromptBounds(now);InitRescueCueArt(scale);
   var local=localInputFamily==RescueInputFamily.Unknown?RescueInputFamily.Keyboard:localInputFamily;
   var peer=now-peerInputHintAt<.85f?peerInputFamily:RescueInputFamily.Unknown;var peerBits=peer==RescueInputFamily.Unknown?0:peerRescueBits;
   var rows=new List<RescueHudToken[]>();var lb=localRescueBits;
@@ -185,7 +188,8 @@ public partial class Panel {
    AddHudRow(rows,new[]{new[]{RescuePromptModel.T("队友邀请系绳")}},scale);AddHudRow(rows,new[]{RescuePromptModel.Control(RescueHudKey.Reel," 接绳",local,lb),RescuePromptModel.Control(RescueHudKey.Release," 取消",local,lb)},scale);
   }else if(leaderCanStart&&NearPartner()&&Vector3.Distance(Belt(),peerBelt)<=TowState.Reach){AddHudRow(rows,new[]{RescuePromptModel.Control(RescueHudKey.Reel," 邀请队友接绳",local,lb)},scale);}
   else if(CanTie()){AddHudRow(rows,new[]{RescuePromptModel.Control(RescueHudKey.Reel," 请求接绳",local,lb)},scale);}
-  AddHudRow(rows,new[]{RescuePromptModel.PeerStatus(localInputFamily,peer,peerBits)},scale);
+  // Device detection is kept for contextual controls only, not a persistent status label.
+  if(rows.Count==0){lastRescueHudTop=lastRescueHudBottom=0;return;}
   float rh=25*scale;float bottom=Screen.height-RescuePromptModel.BottomReserve(Screen.height,nativePromptTop,scale),y=bottom-rh*rows.Count;
   // Spare vertical room even with a small test window. No opaque card or
   // side overlay: a centered original-style line above the game's own row.
@@ -193,5 +197,5 @@ public partial class Panel {
   lastRescueHudTop=y;lastRescueHudBottom=bottom;
   foreach(var row in rows){DrawCenteredHudRow(row,y,rh,scale);y+=rh;}
  }
- void ReleaseRescueCueArt(){if(rescueKeyCap)U.Destroy(rescueKeyCap);rescueKeyCap=null;if(rescueIcons!=null)foreach(var x in rescueIcons)if(x)U.Destroy(x);rescueIcons=null;if(rescueFontOwned&&rescueHudFont)U.Destroy(rescueHudFont);rescueHudFont=null;nativeCueSprites.Clear();}
+ void ReleaseRescueCueArt(){ReleaseOwnedTextures();var font=rescueHudFont;rescueHudFont=null;rescueTextStyle=rescueKeyStyle=null;rescueFontPx=0;if(font)U.Destroy(font);}
 }

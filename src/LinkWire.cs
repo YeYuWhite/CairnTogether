@@ -14,6 +14,15 @@ static class LinkWire {
   else if(kind!=Hello&&kind!=VersionMismatch&&!AuthWire.Sign(b,HeaderSize,key))return null;
   return b;
  }
+ // UDP departure is advisory, but a small authenticated redundant burst
+ // avoids misclassifying a deliberate exit on one lost datagram. The first
+ // accepted Leave replaces/disposes the old session; duplicate nonce/ticket
+ // packets cannot re-enter or extend presence grace.
+ public const int DepartureCopies=3;
+ public static void SendDeparture(long nonce,long ticket,byte[] key,Action<byte[]> send){
+  var frame=Frame(Leave,nonce,ticket,key);if(frame==null||send==null)return;
+  for(int i=0;i<DepartureCopies;i++)try{send(frame);}catch(System.Net.Sockets.SocketException){}
+ }
  public static bool IsMismatch(byte[] b,long nonce)=>Header(b)&&b.Length==HeaderSize&&b[3]==VersionMismatch&&Nonce(b)==nonce;
  public static bool ValidOffer(byte[] b,long nonce)=>Header(b)&&b[2]==WorldWire.Version&&b[3]==Offer&&b.Length==HeaderSize+KeySize&&Nonce(b)==nonce&&Ticket(b)!=0;
  public static bool Authenticated(byte[] b,int size,long nonce,long ticket,byte[] key)=>Header(b)&&b[2]==WorldWire.Version&&Nonce(b)==nonce&&ticket!=0&&Ticket(b)==ticket&&AuthWire.Verify(b,size,key);

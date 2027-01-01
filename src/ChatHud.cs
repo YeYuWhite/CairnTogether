@@ -42,6 +42,7 @@ namespace TeamChat {
         }
         readonly PresenceNotices notices=new PresenceNotices();
         public void Event(string text)=>notices.Push(text,Time.realtimeSinceStartup);
+        public void ClearPresenceEvents()=>notices.Clear();
         public void Draw(Func<int,Vector3?> getHead,string nickname) {
             if(UnityEngine.Event.current.type!=EventType.Repaint) return;
             var lines=history.Lines;
